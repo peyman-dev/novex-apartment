@@ -167,6 +167,23 @@ function AllBillsTab() {
       .sort((a, b) => a.label.localeCompare(b.label, 'fa', { numeric: true }));
   })();
 
+  const unitsFullQ = useList('getmanager_units', { params: { page: 1, page_size: 100 } });
+  const shareUnitOptions = (() => {
+    const map = new Map();
+    for (const o of unitOptions) map.set(o.value, { value: o.value, label: o.label, keywords: o.label });
+    for (const u of unitsFullQ.items) {
+      const id = u.id || u.unit_id;
+      if (!id) continue;
+      const rawTitle = u.title || u.unit_title || u.name || `واحد ${u.code || ''}`;
+      const label = toPersianDigits(String(rawTitle));
+      const areaFloor = u.description ? toPersianDigits(u.description) : (u.floor !== undefined && u.floor !== null ? `طبقه ${toPersianDigits(u.floor)}` : '');
+      const person = u.resident_name || u.owner_name || '';
+      const description = [areaFloor, person].filter(Boolean).join(' • ') || (u.code ? `کد واحد ${toPersianDigits(u.code)}` : undefined);
+      map.set(id, { value: String(id), label, description, keywords: `${rawTitle} ${u.code || ''} ${person}` });
+    }
+    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'fa', { numeric: true }));
+  })();
+
   const billFields = [
     { name: 'title', label: 'عنوان قبض', required: true },
     { name: 'code', label: 'کد قبض', ltr: true, required: true },
@@ -240,11 +257,27 @@ function AllBillsTab() {
       <FormModal
         open={Boolean(sharesBill)} onClose={() => setSharesBill(null)}
         title={`ثبت سهم واحدها برای قبض ${sharesBill ? toPersianDigits(sharesBill.code) : ''}`}
-        description="سرویس POST /bills/{id}/shares/ — تعیین واحدهایی که سهم این قبض را پرداخت می‌کنند."
+        description="سرویس POST /bills/{id}/shares/ — واحدهایی را که سهم این قبض را پرداخت می‌کنند انتخاب کنید."
         operation="postbills_id_shares" pathParams={{ id: sharesBill?.id }}
-        fields={[{ name: 'unit_ids', type: 'entityMulti', entity: 'units', label: 'واحدهای سهام‌دار', required: true }]}
-        onSuccess={() => setSharesBill(null)}
+        columns={1} size="md"
+        fields={[{
+          name: 'unit_ids', type: 'entityCombo', entity: 'units', multiple: true, combo: true,
+          label: 'واحدهای سهام‌دار', required: true, full: true,
+          extraOptions: shareUnitOptions,
+          placeholder: 'شماره یا نام واحد را تایپ کنید یا از فهرست انتخاب کنید...',
+          hint: 'جست‌وجوی زنده در همهٔ واحدهای ساختمان — با کلیک روی هر مورد اضافه یا کم می‌شود.',
+        }]}
+        initialValues={{
+          unit_ids: sharesBill?.unit_ids?.length
+            ? sharesBill.unit_ids
+            : (sharesBill?.unit_id ? [sharesBill.unit_id] : []),
+        }}
+        valuesBodyBuilder={(vals) => ({ unit_ids: (Array.isArray(vals.unit_ids) ? vals.unit_ids : []).map(String) })}
+        submitText="ثبت سهم واحدها"
+        successMessage="سهم واحدها برای قبض با موفقیت ثبت شد."
+        invalidate={['Bills', 'Charges']}
       />
+
     </div>
   );
 }

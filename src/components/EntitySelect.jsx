@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MultiSelect, Select, SearchInput, FormField } from '../design-system/form.jsx';
+import { MultiSelect, Select, SearchInput, FormField, ComboBox } from '../design-system/form.jsx';
 import { useList, useQuery } from '../contexts/DataContext.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { toArray, itemTitle } from '../utils/format.js';
@@ -86,12 +86,24 @@ export function useEntityOptions(kind, options = {}) {
   }, [q.data, q.loading, q.error, q.refetch, kind, effectiveRole, activeContext]);
 }
 
-export function EntitySelect({ entity, multiple = false, value, onChange, label, required, placeholder, hint, error, enabled = true, extraOptions = [], className, disabled }) {
+export function EntitySelect({ entity, multiple = false, value, onChange, label, required, placeholder, hint, error, enabled = true, extraOptions = [], className, disabled, combo = false }) {
   const { options: loaded, loading, error: loadErr } = useEntityOptions(entity, { enabled: enabled && !extraOptions?.length });
-  const all = useMemo(() => [...extraOptions.map((x) => ({ value: String(x.value ?? x.id), label: x.label || x.name || x.title || String(x.value) })), ...loaded], [extraOptions, loaded]);
+  const all = useMemo(() => [...extraOptions.map((x) => ({ value: String(x.value ?? x.id), label: x.label || x.name || x.title || String(x.value), description: x.description, keywords: x.keywords, disabled: x.disabled })), ...loaded], [extraOptions, loaded]);
   const [filterText, setFilterText] = useState('');
   const meta = ENTITY_META[entity] || ENTITY_META.units;
 
+  if (combo) {
+    return (
+      <ComboBox
+        label={label} required={required}
+        hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)}
+        error={error} options={all} multiple={multiple}
+        value={multiple ? (Array.isArray(value) ? value : []) : (value ?? '')}
+        onChange={onChange} placeholder={placeholder || meta.label}
+        className={className} loading={loading} disabled={disabled}
+      />
+    );
+  }
   if (multiple) {
     return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} />;
   }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Alert } from '../design-system/primitives.jsx';
-import { Input, Textarea, Select, Checkbox, Switch, RadioGroup, MultiSelect, TagsInput, FormGrid, spanClass } from '../design-system/form.jsx';
+import { Input, Textarea, Select, Checkbox, Switch, RadioGroup, MultiSelect, ComboBox, TagsInput, FormGrid, spanClass } from '../design-system/form.jsx';
 import { DatePicker } from '../design-system/DatePicker.jsx';
 import { useToast } from '../design-system/toast.jsx';
 import { operationMap } from '../api/client.js';
@@ -13,6 +13,7 @@ function defaultValue(field, initial) {
   if (initial[field.name] !== undefined && initial[field.name] !== null) return initial[field.name];
   if (field.defaultValue !== undefined) return typeof field.defaultValue === 'function' ? field.defaultValue() : field.defaultValue;
   if (field.type === 'switch' || field.type === 'checkbox') return false;
+  if (field.type === 'entityCombo') return field.multiple === false ? '' : [];
   if (field.type === 'tags' || field.type === 'multi' || field.type === 'entityMulti' || field.type === 'files') return [];
   return '';
 }
@@ -180,8 +181,13 @@ export function SmartForm({
     if (f.type === 'datetime') return <DatePicker {...common} withTime onChange={onChange} />;
     if (f.type === 'tags') return <TagsInput {...common} onChange={onChange} suggestions={f.suggestions} placeholder={f.placeholder || 'گزینه را بنویسید و Enter بزنید'} />;
     if (f.type === 'multi') return <MultiSelect {...common} options={f.options || []} onChange={onChange} />;
-    if (f.type === 'entity' || f.type === 'entityMulti') {
-      return <EntitySelect entity={f.entity || 'units'} multiple={f.type === 'entityMulti' || Boolean(f.multiple)} extraOptions={f.extraOptions || []} label={f.label} required={f.required} value={values[f.name]} onChange={onChange} placeholder={f.placeholder} hint={f.hint} error={errors[f.name]} className={spanClass(f)} disabled={common.disabled} />;
+    if (f.type === 'entity' || f.type === 'entityMulti' || f.type === 'entityCombo') {
+      const isMulti = f.type === 'entityMulti' || (f.type === 'entityCombo' ? f.multiple !== false : Boolean(f.multiple));
+      return <EntitySelect entity={f.entity || 'units'} multiple={isMulti} combo={Boolean(f.combo || f.type === 'entityCombo')} extraOptions={f.extraOptions || []} label={f.label} required={f.required} value={values[f.name]} onChange={onChange} placeholder={f.placeholder} hint={f.hint} error={errors[f.name]} className={spanClass(f)} disabled={common.disabled} />;
+    }
+    if (f.type === 'combo' || f.type === 'combobox') {
+      const m = f.multiple !== false;
+      return <ComboBox label={f.label} required={f.required} hint={f.hint} error={errors[f.name]} options={f.options || []} multiple={m} value={values[f.name] ?? (m ? [] : '')} onChange={onChange} placeholder={f.placeholder} className={spanClass(f)} disabled={common.disabled} />;
     }
     if (f.type === 'money') {
       const raw = String(values[f.name] ?? '');

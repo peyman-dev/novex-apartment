@@ -1,7 +1,7 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, X, Check, Plus } from 'lucide-react';
 import { cx } from './primitives.jsx';
-import { toEnglishDigits } from '../utils/format.js';
+import { toEnglishDigits, toPersianDigits } from '../utils/format.js';
 
 export function FormField({ label, required, hint, error, children, className, htmlFor, actions }) {
   return (
@@ -101,6 +101,238 @@ export function RadioGroup({ label, options = [], value, onChange, hint, error, 
             </button>
           );
         })}
+      </div>
+    </FormField>
+  );
+}
+
+export function ComboBox({
+  label, options = [], value, onChange, placeholder = 'انتخاب کنید...', required, hint, error,
+  className, disabled = false, multiple = true, loading = false, clearable = true, maxTags = 8, name,
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const boxRef = useRef(null);
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
+
+  const opts = useMemo(() => normalizeOptions(options), [options]);
+
+  const selectedValues = useMemo(() => {
+    if (multiple) return Array.isArray(value) ? value : (value !== undefined && value !== null && value !== '' ? [value] : []);
+    return value !== undefined && value !== null && value !== '' ? [value] : [];
+  }, [value, multiple]);
+  const selectedSet = useMemo(() => new Set(selectedValues.map(String)), [selectedValues]);
+
+  const singleLabel = useMemo(() => {
+    if (multiple || !selectedValues.length) return '';
+    return opts.find((o) => String(o.value) === String(selectedValues[0]))?.label || String(selectedValues[0]);
+  }, [multiple, selectedValues, opts]);
+
+  const visible = useMemo(() => {
+    const q = toEnglishDigits(query.trim().toLowerCase());
+    if (!q) return opts;
+    return opts
+      .filter((o) => {
+        const kw = Array.isArray(o.keywords) ? o.keywords.join(' ') : (o.keywords || '');
+        const hay = toEnglishDigits(`${o.label} ${o.description || ''} ${kw}`.toLowerCase());
+        return hay.includes(q);
+      })
+      .sort((a, b) => Number(toEnglishDigits(String(b.label)).toLowerCase().includes(q)) - Number(toEnglishDigits(String(a.label)).toLowerCase().includes(q)));
+  }, [opts, query]);
+
+  const openMenu = useCallback(() => {
+    if (disabled) return;
+    setOpen(true);
+  }, [disabled]);
+
+  const closeMenu = useCallback(() => {
+    setOpen(false);
+    setQuery('');
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDocDown = (e) => {
+      if (boxRef.current?.contains(e.target)) return;
+      closeMenu();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+        closeMenu();
+      }
+    };
+    document.addEventListener('mousedown', onDocDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [open, closeMenu]);
+
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const activeEl = listRef.current.querySelector('.combo-option.active');
+    if (activeEl && activeEl.scrollIntoView) activeEl.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, open]);
+
+  const choose = (opt) => {
+    if (!opt || opt.disabled) return;
+    if (multiple) {
+      const exists = selectedSet.has(String(opt.value));
+      const next = exists ? selectedValues.filter((v) => String(v) !== String(opt.value)) : [...selectedValues, opt.value];
+      onChange?.(next);
+      setQuery('');
+      setActiveIndex(0);
+    } else {
+      onChange?.(opt.value);
+      closeMenu();
+    }
+  };
+
+  const removeValue = (val) => {
+    if (disabled) return;
+    if (multiple) onChange?.(selectedValues.filter((v) => String(v) !== String(val)));
+    else onChange?.('');
+  };
+
+  const labelFor = (val) => opts.find((o) => String(o.value) === String(val))?.label || toPersianDigits(String(val));
+
+  const handleInputKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      if (open) closeMenu();
+      return;
+    }
+    if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'Enter' && open))) {
+      e.preventDefault();
+      openMenu();
+      return;
+    }
+    if (!open) {
+      if (e.key === 'Enter') { e.preventDefault(); openMenu(); }
+      return;
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIndex((i) => Math.min(visible.length - 1, i + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiveIndex((i) => Math.max(0, i - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (visible[activeIndex]) choose(visible[activeIndex]); }
+    else if (e.key === 'Backspace' && !query && multiple && selectedValues.length) {
+      e.preventDefault();
+      removeValue(selectedValues[selectedValues.length - 1]);
+    }
+  };
+
+  const selectAllVisible = () => {
+    const enabledVals = visible.filter((o) => !o.disabled).map((o) => o.value);
+    const merged = [...selectedValues];
+    for (const v of enabledVals) if (!merged.some((m) => String(m) === String(v))) merged.push(v);
+    onChange?.(merged);
+  };
+
+  const shownTags = selectedValues.slice(0, maxTags);
+  const restCount = Math.max(0, selectedValues.length - shownTags.length);
+
+  return (
+    <FormField label={label} required={required} hint={hint} error={error} className={className} htmlFor={id}>
+      <div className="combo-select" ref={boxRef}>
+        <div
+          className={cx('combo-control', error && 'invalid', open && 'open', disabled && 'disabled')}
+          onClick={() => { if (!disabled) { if (!open) openMenu(); inputRef.current?.focus(); } }}
+        >
+          {multiple && selectedValues.length > 0 && (
+            <div className="combo-inline-chips">
+              {shownTags.map((v) => (
+                <span className="combo-chip" key={String(v)}>
+                  <span>{toPersianDigits(labelFor(v))}</span>
+                  {!disabled && (
+                    <button type="button" aria-label={`حذف ${labelFor(v)}`} onClick={(e) => { e.stopPropagation(); removeValue(v); }}>
+                      <X size={12} />
+                    </button>
+                  )}
+                </span>
+              ))}
+              {restCount > 0 && <span className="combo-chip combo-chip-more">+{toPersianDigits(restCount)}</span>}
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            id={id}
+            name={name || id}
+            type="text"
+            className="combo-input"
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={open}
+            aria-autocomplete="list"
+            aria-invalid={Boolean(error)}
+            disabled={disabled}
+            value={multiple ? query : (open ? query : singleLabel)}
+            placeholder={multiple ? (selectedValues.length ? '' : placeholder) : (singleLabel || placeholder)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (!open) openMenu();
+              setActiveIndex(0);
+            }}
+            onKeyDown={handleInputKeyDown}
+          />
+          <div className="combo-end-icons" onClick={(e) => e.stopPropagation()}>
+            {clearable && selectedValues.length > 0 && !disabled && (
+              <button type="button" className="combo-clear-btn" aria-label="پاک کردن انتخاب‌ها" onClick={() => { if (multiple) onChange?.([]); else onChange?.(''); setQuery(''); }}>
+                <X size={14} />
+              </button>
+            )}
+            <button type="button" className="combo-chevron-btn" tabIndex={-1} aria-label="باز کردن فهرست" onClick={() => { if (open) closeMenu(); else { openMenu(); inputRef.current?.focus(); } }}>
+              <ChevronDown size={17} className={cx('combo-chevron', open && 'flip-vertical')} />
+            </button>
+          </div>
+        </div>
+
+        {open && (
+          <div className="combo-menu" role="listbox" aria-label={label || placeholder}>
+            <div className="combo-menu-list" ref={listRef}>
+              {loading ? (
+                <div className="combo-empty">در حال بارگذاری فهرست...</div>
+              ) : visible.length === 0 ? (
+                <div className="combo-empty">{opts.length === 0 ? 'موردی در فهرست ثبت نشده است' : 'موردی با این عبارت یافت نشد'}</div>
+              ) : visible.map((o, idx) => {
+                const isSel = selectedSet.has(String(o.value));
+                return (
+                  <button
+                    type="button"
+                    key={String(o.value)}
+                    className={cx('combo-option', isSel && 'selected', idx === activeIndex && 'active')}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => choose(o)}
+                    disabled={o.disabled}
+                  >
+                    {multiple && <span className="combo-option-check">{isSel && <Check size={13} />}</span>}
+                    <span className="combo-option-text">
+                      <span className="combo-option-title">{toPersianDigits(String(o.label))}</span>
+                      {o.description && <small className="combo-option-desc">{toPersianDigits(String(o.description))}</small>}
+                    </span>
+                    {!multiple && isSel && <Check size={15} className="primary-text" />}
+                  </button>
+                );
+              })}
+            </div>
+            {multiple && opts.length > 0 && (
+              <div className="combo-menu-footer">
+                <span className="combo-selected-count">{toPersianDigits(selectedValues.length)} مورد انتخاب‌شده</span>
+                <div className="row gap-8 align-center">
+                  {selectedValues.length > 0 && (
+                    <button type="button" className="link-btn danger-text" onClick={() => onChange?.([])}>پاک‌کردن</button>
+                  )}
+                  <button type="button" className="link-btn" onClick={selectAllVisible} disabled={!visible.length}>انتخاب همه</button>
+                  <button type="button" className="btn btn-sm btn-soft" onClick={closeMenu}>تأیید</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </FormField>
   );
