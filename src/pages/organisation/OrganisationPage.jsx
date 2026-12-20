@@ -256,7 +256,7 @@ function ComplexesTab() {
       <Alert tone="info">در قرارداد OpenAPI برای بلوک‌های مجتمع فقط سرویس‌های افزودن ساختمان (POST) و جداسازی بلوک (DELETE) ثبت شده‌اند و متد GET مستقیمی برای لیست بلوک‌ها وجود ندارد. بلوک‌های اضافه‌شده در این نشست در بخش پایین نمایش داده می‌شوند.</Alert>
 
       <CrudSection
-        bare
+        title="مجتمع‌های مسکونی" subtitle="مدیریت مجتمع‌ها و اتصال ساختمان‌ها به هر مجتمع" icon={Building2}
         listOp="getcomplexes" params={{ page: 1, limit: 100 }}
         createOp="postcomplexes" createLabel="ثبت مجتمع جدید"
         createFields={complexFields}

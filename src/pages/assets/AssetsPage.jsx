@@ -27,8 +27,8 @@ export default function AssetsPage() {
 
       {tab === 'parking' && (
         <SectionCard padded={false} title={null} className="no-head-card">
-          <div style={{ padding: 18, paddingBottom: 0 }}><SegmentedControl options={[{ value: 'table', label: 'نمایش جدول' }, { value: 'cards', label: 'نمایش کارتی' }]} value={viewMode} onChange={setViewMode} /></div>
-          <div style={{ paddingTop: viewMode === 'cards' ? 14 : 0, paddingBottom: viewMode === 'cards' ? 0 : 0 }}>
+          <div style={{ padding: '16px 22px 0' }}><SegmentedControl options={[{ value: 'table', label: 'نمایش جدول' }, { value: 'cards', label: 'نمایش کارتی' }]} value={viewMode} onChange={setViewMode} /></div>
+          <div style={{ padding: '14px 22px 22px' }}>
             {viewMode === 'table' ? <ParkingCrud /> : <ParkingCards />}
           </div>
         </SectionCard>

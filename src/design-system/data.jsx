@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, ChevronDown, ArrowUpDown, Download, RotateCcw } from 'lucide-react';
+import { ChevronRight, ChevronLeft, ChevronDown, ArrowUpDown, Download, RotateCcw, Search } from 'lucide-react';
 import { cx, EmptyState, ErrorState, Skeleton, Badge, StatusBadge } from './primitives.jsx';
 import { toArray, paginationInfo, formatNumber, formatMoney, formatDate, formatDateTime, toPersianDigits } from '../utils/format.js';
 import { fieldLabel, statusLabel } from '../utils/labels.js';
@@ -126,7 +126,7 @@ export function DataTable({ columns = [], rows = [], data, loading = false, erro
             <tr>
               {columns.map((col, ci) => (
                 <th key={col.key || ci} style={{ width: col.width, textAlign: col.align || 'right' }}>
-                  {sortable && col.key ? (
+                  {sortable && col.key && col.key !== '__actions' && col.sortable !== false ? (
                     <button type="button" className="th-sort" onClick={() => setSort((s) => ({ key: col.key, dir: s.key === col.key ? -s.dir : 1 }))}>{col.label}<ArrowUpDown size={13} /></button>
                   ) : col.label}
                 </th>
@@ -154,7 +154,7 @@ export function DataTable({ columns = [], rows = [], data, loading = false, erro
               </div>
               <div className="m-record-fields">
                 {columns.slice(1).filter((c) => !c.hideMobile).map((col, ci) => (
-                  <div className="m-record-field" key={col.key || ci}><span>{col.label}</span><strong>{cellOf(col, row, i)}</strong></div>
+                  <div className={cx('m-record-field', col.key === '__actions' && 'm-record-actions-field')} key={col.key || ci}><span>{col.label}</span><strong>{cellOf(col, row, i)}</strong></div>
                 ))}
               </div>
             </div>
@@ -172,6 +172,7 @@ export function FilterToolbar({ search, onSearch, placeholder = 'جست‌وجو
       <div className="filter-toolbar-main">
         {onSearch && (
           <div className="filter-search">
+            <Search size={16} />
             <input value={search ?? ''} onChange={(e) => onSearch(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
             {search && <button type="button" className="link-btn" onClick={() => onSearch('')}>پاک‌کردن</button>}
           </div>

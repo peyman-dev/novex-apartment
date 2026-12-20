@@ -64,11 +64,13 @@ export function CrudSection(props) {
 
   const serverPaged = Boolean(
     supportsPage && q.data && typeof q.data === 'object' && !Array.isArray(q.data)
-    && (q.data.pagination || q.data.results) && !statusFilter && !filterFn && !listFilter
+    && (q.data.pagination || q.data.results) && q.items.length <= pageSize && !statusFilter && !filterFn && !listFilter
   );
   const displayItems = serverPaged ? allItems : allItems.slice((page - 1) * pageSize, page * pageSize);
-  const displayCount = serverPaged ? q.count : allItems.length;
-  const displayPages = serverPaged ? q.pages : Math.max(1, Math.ceil(allItems.length / pageSize));
+  const displayCount = serverPaged ? Math.max(q.count || 0, allItems.length) : allItems.length;
+  const displayPages = serverPaged
+    ? Math.max(1, q.pages || 1, Math.ceil((q.count || allItems.length) / pageSize))
+    : Math.max(1, Math.ceil(allItems.length / pageSize));
   const effectivePage = Math.min(page, Math.max(1, displayPages));
 
   const [detailRow, setDetailRow] = useState(null);
@@ -110,12 +112,12 @@ export function CrudSection(props) {
   const finalColumns = useMemo(() => {
     if (!hasActions) return columns;
     return [...columns, {
-      key: '__actions', label: 'عملیات', width: 150,
+      key: '__actions', label: 'عملیات', align: 'right',
       render: (row) => (
-        <div className="row gap-6 wrap" onClick={(e) => e.stopPropagation()}>
-          {rowActions && rowActions(row, helpers)}
+        <div className="actions-cell" onClick={(e) => e.stopPropagation()}>
+          {rowActions ? rowActions(row, helpers) : null}
           {canOpenDetail && <IconButton icon={Eye} size="sm" variant="soft" label="مشاهده جزئیات" onClick={() => setDetailRow(row)} />}
-          {editOp && editFields.length > 0 && <IconButton icon={Pencil} size="sm" variant="white" label={editLabel} onClick={() => setEditRow(row)} />}
+          {editOp && editFields.length > 0 && <IconButton icon={Pencil} size="sm" variant="soft" label={editLabel} onClick={() => setEditRow(row)} />}
           {deleteOp && <IconButton icon={Trash2} size="sm" variant="danger" label="حذف" onClick={() => handleDelete(row)} />}
         </div>
       ),
@@ -145,8 +147,8 @@ export function CrudSection(props) {
         placeholder={searchPlaceholder}
         resultCount={displayCount}
         filters={statusOptions && statusOptions.length ? (
-          <div style={{ minWidth: 175 }} className="flex-1">
-            <select className="input-control" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} aria-label="فیلتر وضعیت">
+          <div className="crud-status-filter">
+            <select className="input-control filter-select" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} aria-label="فیلتر وضعیت">
               <option value="">همه وضعیت‌ها</option>
               {statusOptions.map((s) => {
                 const v = typeof s === 'string' ? s : s.value;
@@ -179,7 +181,7 @@ export function CrudSection(props) {
         emptyAction={createOp ? createBtn : null}
       />
       <div className="mt-12">
-        <Pagination page={effectivePage} pages={Math.max(1, displayPages)} count={displayCount} limit={serverPaged ? (q.limit || pageSize) : pageSize} onChange={(p) => setPage(p)} />
+        <Pagination page={effectivePage} pages={Math.max(1, displayPages)} count={displayCount} limit={pageSize} onChange={(p) => setPage(p)} />
       </div>
     </>
   );
