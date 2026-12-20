@@ -5,7 +5,7 @@ import { Modal } from '../../design-system/overlays.jsx';
 import { useQuery, useList } from '../../contexts/DataContext.jsx';
 import { Tabs, SegmentedControl, FilterToolbar } from '../../design-system/data.jsx';
 import { DataTable } from '../../design-system/data.jsx';
-import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
+import { FormModal, moneyCell, dateCell, BarsChart } from '../../components/common.jsx';
 import { formatMoney, toPersianDigits } from '../../utils/format.js';
 import { WALLET_TYPES, statusLabel } from '../../utils/labels.js';
 
@@ -24,7 +24,6 @@ export default function WalletPage() {
   const displayedTx = filterType ? allTx.filter((t) => t.transaction_type === filterType) : allTx;
 
   const chartItems = chartQ.data?.items || [];
-  const maxVal = Math.max(10, ...chartItems.map((c) => Math.max(Number(c.income || 0), Number(c.expense || 0))));
 
   const closeAndRefetch = () => { setAction(null); walletQ.refetch(); txQ.refetch(); txFilterQ.refetch(); };
 
@@ -53,25 +52,15 @@ export default function WalletPage() {
           </div>
         </div>
 
-        <SectionCard title="گزارش ماهانه واریز و برداشت کیف پول" subtitle="سرویس GET /wallet/chart/" icon={History}>
-          <div className="reference-bars" style={{ height: 200 }}>
-            <div className="bar-y-axis"><span>{toPersianDigits(maxVal)}م</span><span>{toPersianDigits(Math.round(maxVal / 2))}م</span><span>۰</span></div>
-            <div className="bars-area" style={{ '--bars-count': Math.max(chartItems.length, 1), gap: 10 }}>
-              {chartItems.map((c, i) => (
-                <div className="bar-col" key={i}>
-                  <div className="row align-end" style={{ flex: 1, width: '100%', alignItems: 'flex-end', justifyContent: 'center', gap: 4 }}>
-                    <div style={{ width: 14, height: `${Math.max(8, (Number(c.income || 0) / maxVal) * 100)}%`, background: '#14a986', borderRadius: 6 }} title={`واریز: ${c.income}`} />
-                    <div style={{ width: 14, height: `${Math.max(8, (Number(c.expense || 0) / maxVal) * 100)}%`, background: '#e15364', borderRadius: 6 }} title={`برداشت: ${c.expense}`} />
-                  </div>
-                  <span className="bar-label">{c.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="row gap-16 justify-center mt-8 small">
-            <span className="row gap-4"><i style={{ width: 10, height: 10, background: '#14a986', borderRadius: 3, display: 'inline-block' }} /> واریز / شارژ</span>
-            <span className="row gap-4"><i style={{ width: 10, height: 10, background: '#e15364', borderRadius: 3, display: 'inline-block' }} /> پرداخت / برداشت</span>
-          </div>
+        <SectionCard title="گزارش ماهانه واریز و برداشت کیف پول" subtitle="سرویس GET /wallet/chart/ — مبالغ به میلیون ریال" icon={History}>
+          <BarsChart
+            data={chartItems}
+            suffix=""
+            series={[{ key: 'income', label: 'واریز و شارژ', color: '#14a986' }, { key: 'expense', label: 'پرداخت و برداشت', color: '#e15364' }]}
+            axisFormatter={(v) => `${toPersianDigits(v)} م`}
+            valueFormatter={(v) => `${toPersianDigits(v)} میلیون ریال`}
+            height={260}
+          />
         </SectionCard>
       </div>
 

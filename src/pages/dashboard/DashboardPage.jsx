@@ -10,7 +10,7 @@ import { SectionCard, StatCard, Button, Badge, StatusBadge, ProgressBar, Skeleto
 import { DataTable, Tabs } from '../../design-system/data.jsx';
 import { BuildingArt } from '../../assets/BuildingArt.jsx';
 import { BarsChart, DonutChart, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle } from '../../utils/format.js';
+import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS } from '../../utils/format.js';
 import { roleLabel, statusLabel } from '../../utils/labels.js';
 import { valueLabel } from '../../utils/options.js';
 
@@ -93,16 +93,20 @@ function ManagerDashboard({ isPlatform }) {
           icon={BarChart3}
           actions={<Badge tone="blue">داده زنده از سرور</Badge>}
         >
-          {dashQ.loading && !dashQ.data ? <SkeletonCards count={1} height={220} /> : <BarsChart data={chartData} valueKey="value" />}
+          {dashQ.loading && !dashQ.data ? <SkeletonCards count={1} height={240} /> : <BarsChart data={chartData} valueKey="value" valueName="نرخ اشغال" max={100} suffix="٪" height={275} />}
         </SectionCard>
 
         <SectionCard title="وضعیت تسهیم واحدها" subtitle="پر / خالی در ساختمان فعلی" icon={Building2}>
-          <DonutChart items={[
-            { label: 'واحدهای مستقر', value: occupied || 0 },
-            { label: 'واحدهای خالی', value: vacant },
-          ]} />
+          <DonutChart
+            centerValue={`${toPersianDigits(Math.round((occupied / Math.max(occupied + vacant, 1)) * 100))}٪`}
+            centerLabel="نرخ اشغال"
+            items={[
+              { label: 'واحدهای مستقر', value: occupied || 0, color: '#4e63f5' },
+              { label: 'واحدهای خالی', value: vacant || 0, color: '#14a986' },
+            ]}
+          />
           <div className="mt-12 stack">
-            <ProgressBar label="اشغال ساختمان" value={occupied} max={Math.max(occupied + vacant, 1)} showValue tone="mint" />
+            <ProgressBar label="اشغال ساختمان" value={occupied} max={Math.max(occupied + vacant, 1)} showValue />
           </div>
         </SectionCard>
       </div>
@@ -235,7 +239,25 @@ function ResidentDashboard() {
 
   const unpaid = billsQ.items.filter((b) => b.status !== 'paid');
   const debt = unpaid.reduce((s, b) => s + Number(b.amount || b.total_amount || 0), 0);
-  const monthly = Array.from({ length: 7 }, (_, i) => ({ label: ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر'][i], value: 80 + ((i * 7) % 22) }));
+  const monthly = useMemo(() => {
+    const buckets = new Map();
+    const touch = (dInput) => {
+      const j = toJalali(dInput ? new Date(dInput) : new Date());
+      if (!j) return null;
+      const k = j.jy * 100 + j.jm;
+      if (!buckets.has(k)) buckets.set(k, { label: JALALI_MONTHS[j.jm - 1] || `${j.jm}`, billed: 0, paid: 0 });
+      return buckets.get(k);
+    };
+    for (const b of billsQ.items) {
+      const row = touch(b.due_date || b.created_at);
+      if (row) row.billed += Number(b.amount || b.total_amount || 0);
+    }
+    for (const h of historyQ.items) {
+      const row = touch(h.paid_at || h.paid_date || h.updated_at || h.due_date || h.created_at);
+      if (row) row.paid += Number(h.amount || h.total_amount || 0);
+    }
+    return [...buckets.entries()].sort((a, b) => a[0] - b[0]).slice(-6).map(([, v]) => v);
+  }, [billsQ.items, historyQ.items]);
 
   return (
     <div className="stack-lg">
@@ -261,8 +283,14 @@ function ResidentDashboard() {
       </div>
 
       <div className="layout-2-1">
-        <SectionCard title="روند پرداخت‌های ماهانه واحد" subtitle="خلاصه عملکرد مالی واحد شما در ماه‌های اخیر" icon={BarChart3} actions={<Button variant="soft" size="sm" onClick={() => navigate('/resident/history')}>تاریخچه کامل</Button>}>
-          <BarsChart data={monthly} valueKey="value" />
+        <SectionCard title="روند پرداخت‌های ماهانه واحد" subtitle="مقایسه مبلغ قبوض و مبالغ پرداخت‌شده بر اساس تاریخچه واقعی ماهانه (ریال)" icon={BarChart3} actions={<Button variant="soft" size="sm" onClick={() => navigate('/resident/history')}>تاریخچه کامل</Button>}>
+          <BarsChart
+            data={monthly}
+            suffix=""
+            series={[{ key: 'paid', label: 'پرداخت‌شده', color: '#14a986' }, { key: 'billed', label: 'مبلغ قبوض', color: '#4e63f5' }]}
+            axisFormatter={(v) => `${toPersianDigits(Number((v / 1000000).toFixed(1)))} م`}
+            valueFormatter={(v) => formatMoney(v)}
+          />
         </SectionCard>
         <SectionCard title="آخرین قبض‌ها و اعلان‌ها" subtitle="سرویس داشبورد ساکن" icon={BellRing}>
           <div className="activity-list">

@@ -182,7 +182,7 @@ function ApartmentDashDrawer({ apt, onClose }) {
           <StatCard icon={LayoutDashboard} label="درخواست‌های باز تعمیرات" value={toPersianDigits(d.maintenance_open || 0)} tone="purple" />
         </div>
         <SectionCard title="روند اشغال واحدها" subtitle="داده مستقیم از سرویس داشبورد ساختمان">
-          <BarsChart data={d.monthly_occupancy || []} valueKey="value" />
+          <BarsChart data={d.monthly_occupancy || []} valueKey="value" valueName="نرخ اشغال" max={100} suffix="٪" />
         </SectionCard>
         <SectionCard title="آخرین فعالیت‌های این ساختمان">
           <DataTable
