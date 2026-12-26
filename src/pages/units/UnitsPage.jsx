@@ -115,19 +115,19 @@ export default function UnitsPage() {
         )}
       </SectionCard>
 
-      <SectionCard title="نقش‌ها و ساکنین ثبت‌شده (سرویس مدیریت)" subtitle="فهرست نقش‌های وابسته به واحدها از /manager/roles/">
+      <SectionCard title="نقش‌ها و ساکنین ثبت‌شده" subtitle="فهرست نقش‌های وابسته به واحدها">
         <RolesInline />
       </SectionCard>
 
       {/* Add Units Modal -> postapartments_apartment_id_units */}
-      <Modal open={addUnitsOpen} onClose={() => setAddUnitsOpen(false)} title="ایجاد گروهی واحدهای جدید" description="سرویس رسمی POST /apartments/{apartment_id}/units/ — شماره یا نام هر واحد را جدا وارد کنید." size="md">
+      <Modal open={addUnitsOpen} onClose={() => setAddUnitsOpen(false)} title="ایجاد گروهی واحدهای جدید" description="شماره یا نام هر واحد را جدا وارد کنید." size="md">
         {addUnitsOpen && (
           <AddUnitsForm defaultApt={activeContext?.apartment_id} apartments={apartmentsList} onClose={() => setAddUnitsOpen(false)} />
         )}
       </Modal>
 
       {/* Notify Units Modal -> postunits_notifications */}
-      <Modal open={notifyOpen} onClose={() => setNotifyOpen(false)} title="ارسال اعلان به واحدها" description="ارسال پیام و اطلاعیه اختصاصی برای واحدهای منتخب (POST /units/notifications/)" size="md">
+      <Modal open={notifyOpen} onClose={() => setNotifyOpen(false)} title="ارسال اعلان به واحدها" description="ارسال پیام و اطلاعیه اختصاصی برای واحدهای منتخب" size="md">
         {notifyOpen && <NotifyUnitsForm onClose={() => setNotifyOpen(false)} />}
       </Modal>
     </div>
@@ -142,7 +142,7 @@ function AddUnitsForm({ defaultApt, apartments, onClose }) {
       pathParams={{ apartment_id: aptId }}
       columns={1}
       fields={[
-        { name: 'units', type: 'tags', label: 'شماره یا عنوان واحدها', required: true, full: true, hint: 'مثلاً ۱۰۱، ۱۰۲ یا عباس‌آباد پس از هر مورد Enter بزنید', defaultValue: ['101', '102'] },
+        { name: 'units', type: 'tags', label: 'شماره یا عنوان واحدها', required: true, full: true, hint: 'مثلاً ۱۰۱، ۱۰۲ یا عباس‌آباد پس از هر مورد کلید اینتر را بزنید', defaultValue: ['101', '102'] },
         { name: 'description', type: 'textarea', label: 'توضیحات', rows: 2, full: true },
       ]}
       valuesBodyBuilder={(vals, prepared) => ({ ...prepared, units: Array.isArray(vals.units) ? vals.units : String(vals.units || '').split(/[,،\n]/).map((s) => s.trim()).filter(Boolean) })}
@@ -169,7 +169,7 @@ function NotifyUnitsForm({ onClose }) {
       columns={1}
       fields={[
         { name: 'unit_ids', type: 'entityMulti', entity: 'units', label: 'واحدهای گیرنده', hint: 'در صورت خالی ماندن، اطلاعیه عمومی ثبت می‌شود.' },
-        { name: 'title', type: 'text', label: 'عنوان اعلان', required: true, placeholder: 'مثلاً سرویس سالانه موتورخانه' },
+        { name: 'title', type: 'text', label: 'عنوان اعلان', required: true, placeholder: 'مثلاً شارژ سالانه موتورخانه' },
         { name: 'description', type: 'textarea', label: 'متن اعلان', rows: 3, required: true },
       ]}
       onSuccess={onClose}
@@ -191,7 +191,7 @@ function RolesInline() {
           { key: 'actions', label: '', render: (r) => <Button size="xs" variant="outline" onClick={() => setEditRow(r)}>تغییر نقش ساکن</Button> },
         ]}
       />
-      <Modal open={Boolean(editRow)} onClose={() => setEditRow(null)} title="به‌روزرسانی اطلاعات ساکن واحد" description="سرویس PUT /manager/roles/" size="sm">
+      <Modal open={Boolean(editRow)} onClose={() => setEditRow(null)} title="به‌روزرسانی اطلاعات ساکن واحد"  size="sm">
         {editRow && (
           <SmartForm
             operation="putmanager_roles"

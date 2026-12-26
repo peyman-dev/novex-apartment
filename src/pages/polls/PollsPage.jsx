@@ -14,7 +14,7 @@ const pollFields = [
   { name: 'title', label: 'عنوان نظرسنجی', required: true, full: true, placeholder: 'مثلاً انتخاب رنگ نمای ساختمان' },
   { name: 'description', label: 'شرح و توضیحات رأی‌گیری', type: 'textarea', rows: 3, full: true },
   { name: 'category_id', type: 'entity', entity: 'pollCategories', label: 'دسته‌بندی نظرسنجی' },
-  { name: 'options', type: 'tags', label: 'گزینه‌های رأی (حداقل ۲ گزینه با Enter وارد کنید)', required: true, full: true, placeholder: 'گزینه اول را بنویسید و Enter بزنید...' },
+  { name: 'options', type: 'tags', label: 'گزینه‌های رأی (حداقل ۲ گزینه با کلید اینتر وارد کنید)', required: true, full: true, placeholder: 'گزینه اول را بنویسید و کلید اینتر را بزنید...' },
   { name: 'start_date', type: 'date', label: 'تاریخ شروع' },
   { name: 'end_date', type: 'date', label: 'تاریخ پایان و مهلت رأی‌گیری' },
   { name: 'audience_type', type: 'select', label: 'افراد واجد شرایط رأی', options: [{ value: 'all', label: 'همه ساکنین و مالکین' }, { value: 'resident', label: 'فقط ساکنین' }, { value: 'owner', label: 'فقط مالکین' }], defaultValue: 'all' },
@@ -67,7 +67,7 @@ export default function PollsPage() {
         subtitle="شرکت در رأی‌گیری‌های ساختمان، مشاهده نتایج به‌صورت شفاف و تعریف نظرسنجی جدید"
         icon={Vote}
         actions={<>
-          <Button variant="outline" icon={Users} onClick={() => setUnitsOpen(true)}>واحدهای واجد شرایط (/polls/units/)</Button>
+          <Button variant="outline" icon={Users} onClick={() => setUnitsOpen(true)}>واحدهای واجد شرایط</Button>
           <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>ساخت نظرسنجی جدید</Button>
         </>}
       />
@@ -131,7 +131,7 @@ export default function PollsPage() {
       <FormModal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="ایجاد نظرسنجی جدید" size="lg"
-        description="سرویس POST /polls/ — گزینه‌ها را با فشردن Enter اضافه کنید (حداقل ۲ گزینه الزامی است)."
+        description="گزینه‌ها را با فشردن کلید اینتر اضافه کنید (حداقل ۲ گزینه الزامی است)."
         operation="postpolls" fields={pollFields} initialValues={{ end_date: addDaysIso(7) }}
         onSuccess={() => setCreateOpen(false)}
       />
@@ -145,11 +145,11 @@ export default function PollsPage() {
         onSuccess={() => setEditPoll(null)}
       />
 
-      <Modal open={Boolean(votePoll)} onClose={() => setVotePoll(null)} title={`رأی‌گیری: ${votePoll?.title || ''}`} description="دریافت گزینه‌های به‌روز از GET /polls/{id}/ و ارسال رأی با POST /polls/{id}/votes/">
+      <Modal open={Boolean(votePoll)} onClose={() => setVotePoll(null)} title={`رأی‌گیری: ${votePoll?.title || ''}`} description="گزینهٔ موردنظر خود را انتخاب و رأی خود را ثبت کنید.">
         {votePoll && <VoteBox pollId={votePoll.id} onClose={() => setVotePoll(null)} />}
       </Modal>
 
-      <Modal open={Boolean(resultsPoll)} onClose={() => setResultsPoll(null)} title={`نتایج نظرسنجی: ${resultsPoll?.title || ''}`} description="سرویس رسمی GET /polls/{id}/results/">
+      <Modal open={Boolean(resultsPoll)} onClose={() => setResultsPoll(null)} title={`نتایج نظرسنجی: ${resultsPoll?.title || ''}`} >
         {resultsPoll && <ResultsBox pollId={resultsPoll.id} />}
       </Modal>
 

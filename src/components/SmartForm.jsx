@@ -138,7 +138,7 @@ export function SmartForm({
       } else if (operation) {
         result = await data.mutate(operation, { body, pathParams }, { invalidate, successMessage, toast: false });
       } else {
-        throw new Error('فرم عملیات سرویس یا تابع ثبت مشخص ندارد.');
+        throw new Error('فرم در دسترس نیست. لطفاً دوباره تلاش کنید.');
       }
       const tags = new Set(invalidate);
       if (operation && operationMap[operation]) tags.add(operationMap[operation].tag);
@@ -179,7 +179,7 @@ export function SmartForm({
     if (f.type === 'checkbox') return <div className={spanClass(f)} key={f.name}><Checkbox label={f.label} description={f.description || f.hint} checked={Boolean(values[f.name])} onChange={onChange} disabled={common.disabled} />{errors[f.name] && <div className="field-error">{errors[f.name]}</div>}</div>;
     if (f.type === 'date') return <DatePicker {...common} onChange={onChange} />;
     if (f.type === 'datetime') return <DatePicker {...common} withTime onChange={onChange} />;
-    if (f.type === 'tags') return <TagsInput {...common} onChange={onChange} suggestions={f.suggestions} placeholder={f.placeholder || 'گزینه را بنویسید و Enter بزنید'} />;
+    if (f.type === 'tags') return <TagsInput {...common} onChange={onChange} suggestions={f.suggestions} placeholder={f.placeholder || 'گزینه را بنویسید و کلید اینتر را بزنید'} />;
     if (f.type === 'multi') return <MultiSelect {...common} options={f.options || []} onChange={onChange} />;
     if (f.type === 'entity' || f.type === 'entityMulti' || f.type === 'entityCombo') {
       const isMulti = f.type === 'entityMulti' || (f.type === 'entityCombo' ? f.multiple !== false : Boolean(f.multiple));

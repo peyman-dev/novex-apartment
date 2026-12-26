@@ -639,7 +639,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (isOtpVerify) {
     const phone = toEnglishDigits(body.phone_number || '');
     const code = String(toEnglishDigits(body.otp_code || ''));
-    if (code !== '123456' && code !== otpCodes.get(phone)) fail('کد تأیید نادرست است.', 400, { otp_code: ['کد ۶ رقمی صحیح نیست. در محیط آزمایشی از ۱۲۳۴۵۶ استفاده کنید.'] });
+    if (code !== '123456' && code !== otpCodes.get(phone)) fail('کد تأیید نادرست است.', 400, { otp_code: ['کد ۶ رقمی صحیح نیست. لطفاً کد ارسال‌شده را وارد کنید.'] });
     if (path === '/auth/otp/verification/') return okEnvelope(op, { verified: true }, 'شماره همراه با موفقیت تأیید شد');
     if ((path === '/auth/registrations/verification/' || path === '/auth/sessions/mobile/registration/') && !db.users.some((u) => u.phone_number === phone)) {
       const newUser = { id: newUuid(), first_name: body.first_name || 'کاربر', last_name: body.last_name || 'جدید', phone_number: phone, avatar: null, is_active: true, role: body.role || 'resident' };
@@ -674,7 +674,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
         const errBody = { detail: 'شماره همراه یا رمز عبور صحیح نیست.', code: 'token_not_valid' };
         throw new ApiError(errBody.detail, { status: 401, data: errBody });
       }
-      fail('شماره همراه یا رمز عبور نادرست است. در محیط آزمایشی از شماره ۰۹۱۲۰۰۰۰۰۰۰ و رمز Demo@1234 استفاده کنید.', 401);
+      fail('شماره همراه یا رمز عبور نادرست است. لطفاً اطلاعات ورود را بررسی کنید.', 401);
     }
     const user = db.users.find((u) => u.phone_number === phone) || db.users[0];
     db.activeUserId = user.id;
@@ -695,7 +695,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
   }
   if (method === 'POST' && path === '/auth/token/refresh/') {
     const p = jwtPayload(body.refresh);
-    if (!body.refresh) fail('توکن بازنشانی معتبر نیست.', 401);
+    if (!body.refresh) fail('نشست شما منقضی شده است. لطفاً دوباره وارد شوید.', 401);
     const t = makeTokens(p?.role || activeContext(db).role, p?.apartment_id || APT1, p?.unit_id || null, p?.user_id || db.activeUserId);
     helpers.setTokenStore(t);
     const pair = { access: t.access, refresh: t.refresh };

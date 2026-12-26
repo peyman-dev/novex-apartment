@@ -24,7 +24,7 @@ const incomeFields = [
   { name: 'fund_id', type: 'entity', entity: 'funds', label: 'صندوق واریزکننده / مرتبط', full: true },
   { name: 'payer_name', label: 'نام پرداخت‌کننده' },
   { name: 'income_date', type: 'date', label: 'تاریخ درآمد', defaultValue: () => todayIso() },
-  { name: 'note', label: 'یادداشت (در قرارداد OpenAPI این endpoint فیلد amount ندارد؛ مبالغ از طریق صندوق یا تسویه ثبت می‌شود.)', type: 'textarea', rows: 3, full: true },
+  { name: 'note', label: 'یادداشت', type: 'textarea', rows: 3, full: true },
 ];
 
 export default function LedgerPage() {
@@ -33,7 +33,7 @@ export default function LedgerPage() {
     <div className="stack-lg">
       <PageHeader
         title="درآمد و هزینه‌های ساختمان"
-        subtitle="ثبت و مدیریت هزینه‌های ساختمان همراه رسیدها، درآمدها و استعلام جزئیات اقلام مالی (GET /financial-items/{id}/)"
+        subtitle="ثبت و مدیریت هزینه‌های ساختمان همراه رسیدها و درآمدها"
         icon={ArrowLeftRight}
       />
       <Tabs value={tab} onChange={setTab} items={[
@@ -59,7 +59,7 @@ function ExpensesTab() {
         <StatCard icon={TrendingUp} label="میانگین هر هزینه" value={formatMoney(Math.round(total / Math.max(q.items.length, 1)))} tone="mint" />
       </div>
       <CrudSection
-        title="فهرست هزینه‌ها" subtitle="سرویس /expenses/ — جزئیات هر ردیف مالی از /financial-items/{id}/ نیز قابل مشاهده است."
+        title="فهرست هزینه‌ها" subtitle="جزئیات هر ردیف مالی در بخش اقلام مالی نیز قابل مشاهده است."
         icon={TrendingDown}
         listOp="getexpenses" params={{ page: 1, limit: 100 }}
         createOp="postexpenses" createLabel="ثبت هزینه جدید" createFields={expenseFields}
@@ -87,7 +87,7 @@ function ExpensesTab() {
       <FormModal
         open={Boolean(receiptRow)} onClose={() => setReceiptRow(null)}
         title={`ثبت اطلاعات رسید هزینه: ${receiptRow?.title || ''}`}
-        description="سرویس POST /expenses/{id}/receipts/ (فرمت JSON طبق قرارداد رسمی YML)"
+        description="اطلاعات رسید هزینه را تکمیل و ذخیره کنید"
         operation="postexpenses_id_receipts" pathParams={{ id: receiptRow?.id }}
         initialValues={{ title: receiptRow?.title || '', amount: receiptRow?.amount, expense_date: receiptRow?.expense_date || todayIso(), category: receiptRow?.category || '', note: '' }}
         fields={[
@@ -112,7 +112,7 @@ function IncomesTab() {
   return (
     <>
       <CrudSection
-        title="فهرست درآمدهای ثبت‌شده" subtitle="سرویس /incomes/ — دقت کنید بدنه OpenAPI برای درآمد فاقد فیلد amount است؛ اطلاعات مالی کامل در دفتر صندوق یا اقلام مالی ثبت می‌شود."
+        title="فهرست درآمدهای ثبت‌شده" subtitle="درآمدهای ثبت‌شدهٔ ساختمان؛ اطلاعات مالی کامل در دفتر صندوق نگهداری می‌شود."
         icon={TrendingUp}
         listOp="getincomes" params={{ page: 1, limit: 100 }}
         createOp="postincomes" createLabel="ثبت درآمد ساختمان" createFields={incomeFields}
@@ -141,7 +141,7 @@ function FinancialItemLookup({ itemId }) {
   return (
     <div className="stack">
       <Button size="sm" variant="outline" onClick={() => setOpen((o) => !o)}>
-        {open ? 'پنهان کردن نتیجه اقلام مالی' : 'استعلام از سرویس اقلام مالی (GET /financial-items/{id}/)'}
+        {open ? 'پنهان کردن جزئیات قلم مالی' : 'مشاهده جزئیات قلم مالی'}
       </Button>
       {open && (q.loading ? <p className="muted small">در حال استعلام...</p> : q.data && <DetailGrid data={q.data} />)}
     </div>

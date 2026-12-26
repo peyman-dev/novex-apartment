@@ -96,7 +96,7 @@ export function EntitySelect({ entity, multiple = false, value, onChange, label,
     return (
       <ComboBox
         label={label} required={required}
-        hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)}
+        hint={hint || (loadErr ? 'برخی گزینه‌ها قابل دریافت نیستند.' : undefined)}
         error={error} options={all} multiple={multiple}
         value={multiple ? (Array.isArray(value) ? value : []) : (value ?? '')}
         onChange={onChange} placeholder={placeholder || meta.label}
@@ -105,13 +105,13 @@ export function EntitySelect({ entity, multiple = false, value, onChange, label,
     );
   }
   if (multiple) {
-    return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} />;
+    return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها قابل دریافت نیستند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} />;
   }
 
   const filtered = filterText.trim() ? all.filter((o) => o.label.toLowerCase().includes(filterText.trim().toLowerCase())) : all;
   const currentMissing = value && !all.some((o) => String(o.value) === String(value));
   return (
-    <FormField label={label} required={required} hint={hint || (loadErr ? 'فهرست آماده نشد؛ برای بارگذاری دوباره تلاش کنید.' : loading ? 'در حال دریافت فهرست از سرور...' : undefined)} error={error} className={className}>
+    <FormField label={label} required={required} hint={hint || (loadErr ? 'فهرست آماده نشد؛ برای بارگذاری دوباره تلاش کنید.' : loading ? 'در حال دریافت فهرست...' : undefined)} error={error} className={className}>
       {all.length > 12 && <div className="entity-filter"><SearchInput compact value={filterText} onChange={setFilterText} placeholder="فیلتر سریع فهرست..." /></div>}
       <Select
         value={value || ''}

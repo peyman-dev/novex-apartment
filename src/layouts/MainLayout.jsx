@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, Wallet, Users, Settings, Bell, Search, Menu, Plus,
-  MessageCircle, ReceiptText, ChevronDown, ChevronLeft, LogOut, UserCircle2,
+  MessageCircle, ReceiptText, ChevronDown, ChevronLeft, LogOut,
   Landmark, Wrench, Vote, Sparkles, Megaphone, Building, CreditCard, HandCoins,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext.jsx';
@@ -66,8 +66,7 @@ export const NAV_GROUPS = [
     items: [
       { to: '/notifications', label: 'اعلان‌ها', icon: Bell, roles: ALL_ROLES },
       { to: '/users', label: 'کاربران و نقش‌ها', icon: Users, roles: MGR },
-      { to: '/profile', label: 'پروفایل و امنیت', icon: UserCircle2, roles: ALL_ROLES },
-      { to: '/settings', label: 'تنظیمات و اتصال سرور', icon: Settings, roles: ALL_ROLES },
+      { to: '/settings', label: 'تنظیمات', icon: Settings, roles: ALL_ROLES },
       { to: '/admin', label: 'مدیریت کل پلتفرم', icon: Landmark, roles: ['super_admin'] },
     ],
   },
@@ -159,7 +158,7 @@ function SidebarInner({ effectiveRole, onNavigate, notifCount }) {
             <div className="sidebar-user-name">{[user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.phone_number || 'کاربر پارتمان'}</div>
             <div className="sidebar-user-role">{user?.phone_number || roleLabel(effectiveRole)}</div>
           </div>
-          <ChevronLeft size={16} className="muted" style={{ cursor: 'pointer' }} onClick={() => navigate('/profile')} />
+          <ChevronLeft size={16} className="muted" style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')} />
         </div>
       </div>
       <ContextModal open={ctxModalOpen} onClose={() => setCtxModalOpen(false)} />
@@ -169,7 +168,6 @@ function SidebarInner({ effectiveRole, onNavigate, notifCount }) {
 
 export function ContextModal({ open, onClose }) {
   const { contexts, activeContext, switchContext, effectiveRole, refreshContextFromAccounts } = useAuth();
-  const { isMock } = useAuth();
   const toast = useToast();
   const data = useData();
   const navigate = useNavigate();
@@ -191,11 +189,8 @@ export function ContextModal({ open, onClose }) {
     }
   };
 
-  const presentRoles = new Set(contexts.map((c) => c.role));
-  const missingRoles = ['manager', 'owner', 'resident', 'super_admin'].filter((r) => !presentRoles.has(r));
-
   return (
-    <Modal open={open} onClose={onClose} title="انتخاب حساب و نقش فعال" description="با تغییر زمینه، نشست JWT با نقش (role)، ساختمان (apartment_id) و واحد (unit_id) جدید از سرویس رسمی صادر می‌شود." size="md">
+    <Modal open={open} onClose={onClose} title="انتخاب حساب و نقش فعال" description="ساختمان و نقش فعال خود را برای کار با برنامه انتخاب کنید." size="md">
       <div className="stack">
         {(contexts.length ? contexts : [{ role: effectiveRole, title: 'زمینه فعلی' }]).map((ctx, idx) => {
           const key = `${ctx.role}:${ctx.apartment_id || ''}:${ctx.unit_id || ''}`;
@@ -214,14 +209,6 @@ export function ContextModal({ open, onClose }) {
             </button>
           );
         })}
-        {missingRoles.length > 0 && isMock && (
-          <div>
-            <div className="context-group-title">ورود نمایشی سریع به نقش‌های دیگر (محیط آزمایشی)</div>
-            <div className="row wrap gap-8">
-              {missingRoles.map((r) => <Button key={r} variant="soft" size="sm" onClick={() => doSwitch({ role: r })}>نقش {roleLabel(r)}</Button>)}
-            </div>
-          </div>
-        )}
       </div>
     </Modal>
   );
@@ -251,7 +238,7 @@ function GlobalSearchModal({ open, onClose }) {
   ];
 
   return (
-    <Modal open={open} onClose={onClose} title="جست‌وجوی یکپارچه پارتمان" description="جست‌وجو در واحدها، قبض‌ها، شارژها و خدمات ساختمان از طریق سرویس Search." size="md">
+    <Modal open={open} onClose={onClose} title="جست‌وجوی یکپارچه پارتمان" description="جست‌وجو در واحدها، قبض‌ها، شارژها و خدمات ساختمان" size="md">
       <div className="command-search-box">
         <Search size={19} className="muted" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="مثلاً: واحد ۱۲، شارژ آذر، آسانسور..." />
@@ -267,7 +254,7 @@ function GlobalSearchModal({ open, onClose }) {
             ))}
           </div>
         )}
-        {dq.trim().length >= 2 && sq.loading && <p className="muted small text-center" style={{ padding: 24 }}>در حال جست‌وجو در سرور...</p>}
+        {dq.trim().length >= 2 && sq.loading && <p className="muted small text-center" style={{ padding: 24 }}>در حال جست‌وجو...</p>}
         {dq.trim().length >= 2 && !sq.loading && totalFound === 0 && (
           <EmptyState compact title={`موردی برای «${dq.trim()}» پیدا نشد`} description="عبارت دیگری مانند شماره واحد یا عنوان قبض را امتحان کنید." />
         )}
@@ -320,9 +307,8 @@ function QuickActionsModal({ open, onClose }) {
 }
 
 export default function MainLayout() {
-  const { user, effectiveRole, isMock, logout, switchToLive, loginAsDemoRole } = useAuth();
+  const { user, effectiveRole, logout } = useAuth();
   const location = useLocation();
-  const [demoBusy, setDemoBusy] = useState(false);
   const data = useData();
   const toast = useToast();
   const navigate = useNavigate();
@@ -387,11 +373,6 @@ export default function MainLayout() {
             <button type="button" className="topbar-search-trigger" onClick={() => setSearchOpen(true)} aria-label="جست‌وجو">
               <Search size={17} />
               <span>جست‌وجو در واحدها و قبض‌ها...</span>
-              <span className="kbd-hint">Ctrl K</span>
-            </button>
-            <button type="button" className={`topbar-mode-chip ${isMock ? '' : 'live'}`} onClick={() => navigate('/settings')} title="تغییر حالت اتصال">
-              <span>{isMock ? '●' : '●'}</span>
-              <span className="lbl">{isMock ? 'آزمایشی' : 'متصل به سرور'}</span>
             </button>
 
             <Dropdown align="left" trigger={
@@ -401,29 +382,13 @@ export default function MainLayout() {
             } items={notifItems} />
 
             <Dropdown align="left" trigger={<div><Avatar name={fullName} src={user?.avatar} size="sm" /></div>} items={[
-              { label: 'پروفایل و اطلاعات من', icon: UserCircle2, onClick: () => navigate('/profile') },
-              { label: 'تنظیمات و اتصال سرور', icon: Settings, onClick: () => navigate('/settings') },
+              { label: 'تنظیمات', icon: Settings, onClick: () => navigate('/settings') },
               { divider: true },
               { label: 'خروج از حساب کاربری', icon: LogOut, danger: true, onClick: () => logout() },
             ]} />
           </div>
         </header>
 
-        {isMock && (
-          <div className="demo-strip" style={{ maxWidth: 1380, marginLeft: 'auto', marginRight: 'auto' }}>
-            <div>
-              <strong>حالت موقت آزمایشی فعال است</strong> — پاسخ‌ها بر اساس قرارداد <span className="ltr">openapi.yml</span> و حافظهٔ مرورگر تولید می‌شوند.
-            </div>
-            <div className="demo-strip-actions">
-              {effectiveRole !== 'super_admin' && (
-                <Button size="xs" variant="white" onClick={async () => { setDemoBusy(true); try { await loginAsDemoRole('super_admin'); } finally { setDemoBusy(false); } }} loading={demoBusy}>
-                  ورود آزمایشی مدیر کل
-                </Button>
-              )}
-              <Button size="xs" variant="dark" onClick={() => switchToLive()}>اتصال به سرور اصلی</Button>
-            </div>
-          </div>
-        )}
         <main className="content-wrap page-transition" key={location.pathname}>
           <Suspense fallback={<div className="stack"><div className="skeleton" style={{ height: 110, borderRadius: 24 }} /><div className="skeleton" style={{ height: 320, borderRadius: 24 }} /></div>}>
             <Outlet />

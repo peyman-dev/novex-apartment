@@ -7,7 +7,7 @@ import { PAYMENT_METHOD_OPTS } from '../../utils/options.js';
 import { valueLabel } from '../../utils/options.js';
 
 const settlementFields = [
-  { name: 'unit', type: 'entity', entity: 'units', label: 'واحد تسویه‌کننده (فیلد unit مطابق قرارداد)', required: true, full: true },
+  { name: 'unit', type: 'entity', entity: 'units', label: 'واحد تسویه‌کننده', required: true, full: true },
   { name: 'amount', type: 'money', label: 'مبلغ پرداختی (ریال)', required: true },
   { name: 'method', type: 'select', label: 'روش پرداخت', options: PAYMENT_METHOD_OPTS, defaultValue: 'card' },
   { name: 'payer_name', label: 'نام پرداخت‌کننده' },
@@ -24,9 +24,6 @@ export default function SettlementsPage() {
         subtitle="ثبت پرداخت‌های خارج از درگاه (کارت‌به‌کارت یا نقد) و پیگیری اسناد تسویه واحدها"
         icon={HandCoins}
       />
-      <Alert tone="info" title="نکته قراردادی OpenAPI">
-        در این بخش فیلد واحد به نام <b className="ltr">unit</b> (شناسه واحد) ارسال می‌شود و سرویس ویرایش تسویه فقط با متد <b className="ltr">PUT /settlements/{'{id}'}/</b> (بدون DELETE) تعریف شده است.
-      </Alert>
       <CrudSection
         listOp="getsettlements" params={{ page: 1, limit: 100 }}
         createOp="postsettlements" createLabel="ثبت پرداخت و تسویه جدید" createFields={settlementFields}

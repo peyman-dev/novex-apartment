@@ -33,7 +33,7 @@ export default function ReportsPage() {
       <div className="grid-2">
         <SectionCard
           title="مقایسه درآمد و هزینه ماهانه"
-          subtitle="سرویس GET /reports/financial/ — محور مقادیر به میلیون ریال"
+          subtitle="محور مقادیر به میلیون ریال"
           icon={BarChart3}
           actions={<ExportButton filename="financial-monthly-report.csv" rows={fin.monthly || []} columns={[{ key: 'label', label: 'ماه' }, { key: 'income', label: 'درآمد' }, { key: 'expense', label: 'هزینه' }]} />}
         >
@@ -68,7 +68,7 @@ export default function ReportsPage() {
             <ExportButton filename="occupancy-by-floor.csv" rows={occ.by_floor || []} columns={[{ key: 'label', label: 'طبقه' }, { key: 'total', label: 'کل واحدها' }, { key: 'occupied', label: 'واحدهای مستقر' }]} />
           </div>
           <div className="mt-16">
-            <SectionCard title="روند اشغال در ماه‌های اخیر" subtitle="سرویس GET /reports/occupancy/" icon={Building}>
+            <SectionCard title="روند اشغال در ماه‌های اخیر"  icon={Building}>
               <BarsChart data={occ.monthly || []} valueKey="value" valueName="نرخ اشغال" max={100} suffix="٪" height={220} />
             </SectionCard>
           </div>

@@ -9,7 +9,7 @@ export const operationMap = contractData.operations;
 export function findOperationId(method, pathTemplate) {
   const upper = String(method).toUpperCase();
   const found = allOperations.find((o) => o.method === upper && o.path === pathTemplate);
-  if (!found) throw new Error(`Endpoint ${upper} ${pathTemplate} در contracts/openapi.yml ثبت نشده است.`);
+  if (!found) throw new Error(`عملیات موردنظر در دسترس نیست.`);
   return found.id;
 }
 
@@ -283,7 +283,7 @@ function requestViaXhr(url, options, body, token, onUploadProgress) {
       }
       resolve({ status: xhr.status, parsed, headers: { get: (k) => xhr.getResponseHeader(k) } });
     };
-    xhr.onerror = () => reject(new ApiError('ارتباط با سرور برقرار نشد. لطفاً شبکه را بررسی کنید.', { status: 0, isNetwork: true }));
+    xhr.onerror = () => reject(new ApiError('ارتباط برقرار نشد. لطفاً شبکه را بررسی کنید.', { status: 0, isNetwork: true }));
     xhr.ontimeout = () => reject(new ApiError('مهلت درخواست به پایان رسید.', { status: 504 }));
     xhr.timeout = options.timeout || 60000;
     xhr.send(body);
@@ -383,7 +383,7 @@ export async function exec(operationId, args = {}, _retried = false) {
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (err?.name === 'AbortError') throw new ApiError('درخواست لغو شد.', { status: 0, cause: err });
-    throw new ApiError('ارتباط با سرور برقرار نشد. لطفاً اتصال شبکه و نشانی سرور را بررسی کنید.', { status: 0, isNetwork: true, cause: err });
+    throw new ApiError('ارتباط برقرار نشد. لطفاً اتصال شبکه را بررسی کنید.', { status: 0, isNetwork: true, cause: err });
   } finally {
     clearTimeout(timeout);
   }

@@ -228,7 +228,7 @@ export function CrudSection(props) {
       <Drawer open={Boolean(detailRow)} onClose={() => setDetailRow(null)} title={resolvedDetailTitle} size={detailSize}>
         {detailRow && (
           <div className="stack">
-            {detailOp && dq.loading && !dq.data && <p className="muted small text-center">در حال دریافت جزئیات از سرور...</p>}
+            {detailOp && dq.loading && !dq.data && <p className="muted small text-center">در حال دریافت جزئیات...</p>}
             {detailOp && dq.error && !dq.data && <ErrorState error={dq.error} onRetry={dq.refetch} compact />}
             {detailData && typeof detailData === 'object' && detailFields !== null && (
               <DetailGrid data={detailData} fields={detailListFields} />

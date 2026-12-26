@@ -20,7 +20,7 @@ export default function UsersPage() {
       />
       <Tabs value={tab} onChange={setTab} items={[
         { id: 'assign', label: 'نقش‌های کاربران', icon: Users },
-        { id: 'roles', label: 'تعریف نقش‌ها (/roles/)', icon: Shield },
+        { id: 'roles', label: 'تعریف نقش‌ها', icon: Shield },
       ]} />
       {tab === 'assign' && <UserRoleAssignment />}
       {tab === 'roles' && <RolesCrud />}
@@ -31,12 +31,12 @@ export default function UsersPage() {
 function RolesCrud() {
   return (
     <CrudSection
-      title="نقش‌های تعریف‌شده در سیستم" subtitle="سرویس GET و POST /roles/"
+      title="نقش‌های تعریف‌شده در سیستم"
       icon={Shield}
       listOp="getroles"
       createOp="postroles" createLabel="تعریف نقش جدید"
       createFields={[
-        { name: 'name', label: 'نام یکتای نقش (انگلیسی یا فارسی)', required: true, ltr: true, placeholder: 'مثلاً accountant یا حسابدار' },
+        { name: 'name', label: 'نام نقش', required: true, ltr: true, placeholder: 'مثلاً حسابدار' },
         { name: 'description', label: 'شرح دسترسی‌های نقش', type: 'textarea', rows: 2, full: true },
       ]}
       columns={[
@@ -56,7 +56,7 @@ function UserRoleAssignment() {
     <div className="stack-lg">
       <Alert tone="info">فهرست زیر از کاربران فعال قابل دسترس در سامانه تهیه شده است. برای مشاهده یا افزودن نقش یک کاربر روی دکمه «مدیریت نقش» کلیک کنید.</Alert>
       <SectionCard
-        title="فهرست کاربران حسابداری‌شده در ساختمان" subtitle="تخصیص نقش‌های دلخواه از طریق سرویس GET و POST /users/{uid}/roles/"
+        title="فهرست کاربران حسابداری‌شده در ساختمان" subtitle="تخصیص نقش‌های دلخواه به هر کاربر"
         icon={Users}
         actions={<Button variant="dark" icon={ArrowLeftRight} onClick={() => setTransferOpen(true)}>انتقال مدیریت به کاربر دیگر</Button>}
       >
@@ -76,14 +76,14 @@ function UserRoleAssignment() {
         </div>
       </SectionCard>
 
-      <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title={`مدیریت نقش‌های ${selectedUser?.name || ''}`} description="سرویس GET /users/{uid}/roles/ و POST /users/{uid}/roles/ (path param: uid)">
+      <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title={`مدیریت نقش‌های ${selectedUser?.name || ''}`} >
         {selectedUser && <UserRolesBox uid={selectedUser.id} />}
       </Modal>
 
       <FormModal
         open={transferOpen} onClose={() => setTransferOpen(false)}
         title="انتقال مدیریت ساختمان" size="sm"
-        description="سرویس رسمی POST /manager/transfer/ — ثبت درخواست انتقال مدیریت به مدیر جدید"
+        description="ثبت درخواست انتقال مدیریت به مدیر جدید"
         operation="postmanager_transfer"
         fields={[
           { name: 'phone_number', type: 'phone', label: 'شماره همراه مدیر جدید', required: true, full: true },

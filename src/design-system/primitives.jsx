@@ -183,8 +183,8 @@ export function EmptyState({ title = 'داده‌ای برای نمایش وجو
 export function ErrorState({ error, title, onRetry, compact = false, action }) {
   const status = error?.status;
   const Icon = status === 403 ? Lock : status === 404 ? SearchX : AlertCircle;
-  const heading = title || (status === 403 ? 'دسترسی به این بخش محدود است' : status === 404 ? 'موردی پیدا نشد' : error?.isNetwork ? 'عدم ارتباط با سرور' : 'مشکل در دریافت اطلاعات');
-  const description = error?.message || (status === 403 ? 'نقش فعال حساب شما اجازه مشاهده این بخش را ندارد. از بالای صفحه نقش یا ساختمان دیگری را انتخاب کنید.' : 'ارتباط با سرویس ناموفق بود. لطفاً دوباره تلاش کنید.');
+  const heading = title || (status === 403 ? 'دسترسی به این بخش محدود است' : status === 404 ? 'موردی پیدا نشد' : error?.isNetwork ? 'ارتباط برقرار نشد' : 'مشکل در دریافت اطلاعات');
+  const description = error?.message || (status === 403 ? 'نقش فعال حساب شما اجازه مشاهده این بخش را ندارد. از بالای صفحه نقش یا ساختمان دیگری را انتخاب کنید.' : 'دریافت اطلاعات با خطا مواجه شد. لطفاً دوباره تلاش کنید.');
   return (
     <div className={cx('error-state', compact && 'empty-compact')}>
       <div className={cx('error-icon', status === 403 ? 'warn' : '')}><Icon size={26} /></div>
@@ -229,7 +229,7 @@ export function DetailGrid({ data, fields, columns = 2, emptyText = 'اطلاع�
           <div className={cx('detail-item', f.full && 'span-full')} key={f.key || f.label}>
             <dt>{f.label || fieldLabel(f.key)}</dt>
             <dd className={cx(isComplex && 'detail-json')}>
-              {React.isValidElement(value) ? value : isComplex ? <code dir="ltr">{JSON.stringify(value, null, 0).slice(0, 600)}</code> : isDate ? formatDateTime(value) : f.key && /iban|code|phone|identifier|tracking/i.test(f.key) ? <span className="ltr">{formatCell(value)}</span> : formatCell(value)}
+              {React.isValidElement(value) ? value : isComplex ? formatCell(value) : isDate ? formatDateTime(value) : f.key && /iban|code|phone|identifier|tracking/i.test(f.key) ? <span className="ltr">{formatCell(value)}</span> : formatCell(value)}
             </dd>
           </div>
         );
@@ -242,8 +242,8 @@ export function JsonPreview({ data, maxHeight = 320 }) {
   const [open, setOpen] = React.useState(false);
   return (
     <div className="json-preview">
-      <button type="button" className="json-toggle" onClick={() => setOpen((o) => !o)}>{open ? 'بستن نمایش خام JSON' : 'مشاهده ساختار خام پاسخ'} <ChevronLeft size={14} className={open ? 'rotate-90' : ''} /></button>
-      {open && <pre dir="ltr" style={{ maxHeight }}>{JSON.stringify(data, null, 2)}</pre>}
+      <button type="button" className="json-toggle" onClick={() => setOpen((o) => !o)}>{open ? 'بستن جزئیات' : 'مشاهده جزئیات'} <ChevronLeft size={14} className={open ? 'rotate-90' : ''} /></button>
+      {open && <div style={{ maxHeight, overflow: 'auto' }}><DetailGrid data={data} /></div>}
     </div>
   );
 }

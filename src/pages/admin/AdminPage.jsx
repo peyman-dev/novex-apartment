@@ -11,13 +11,13 @@ import { toPersianDigits } from '../../utils/format.js';
 import { roleLabel } from '../../utils/labels.js';
 
 export default function AdminPage() {
-  const { effectiveRole, switchContext, switchContextByIndex, contexts, isMock } = useAuth();
+  const { effectiveRole, switchContext, switchContextByIndex, contexts } = useAuth();
   const isAdmin = effectiveRole === 'super_admin';
 
   return (
     <div className="stack-lg">
       <PageHeader
-        title="مدیریت کل پلتفرم (Super Admin)"
+        title="مدیریت کلی سامانه"
         subtitle="پنل مدیریت پلتفرم پارتمان برای مدیران ارشد سامانه — نظارت روی ساختمان‌ها، کاربران و دسترسی‌های مدیر کل"
         icon={ShieldAlert}
       />
@@ -27,7 +27,7 @@ export default function AdminPage() {
 }
 
 function AdminGate() {
-  const { switchContext, isMock } = useAuth();
+  const { switchContext } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const toast = useToast();
@@ -37,9 +37,9 @@ function AdminGate() {
     try {
       // Switch context to super_admin via official POST /accounts/context/switch/ — server enforces RBAC.
       await switchContext('super_admin');
-      toast.success('به زمینه مدیر کل (Super Admin) تغییر نقش انجام شد.');
+      toast.success('تغییر نقش به مدیر کل انجام شد.');
     } catch (e) {
-      setError(e?.message || 'تغییر نقش به مدیر کل انجام نشد. دسترسی مدیر کل نیازمند مجوز سرور است.');
+      setError(e?.message || 'تغییر نقش به مدیر کل انجام نشد. لطفاً دوباره تلاش کنید.');
     } finally { setBusy(false); }
   };
 
@@ -47,10 +47,9 @@ function AdminGate() {
     <SectionCard>
       <div className="stack" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 12px' }}>
         <span className="mode-option-icon" style={{ width: 68, height: 68, borderRadius: 22 }}><Lock size={32} /></span>
-        <h3 className="fw-800 fs-18">این بخش مخصوص «مدیر کل سامانه» (Super Admin) است</h3>
+        <h3 className="fw-800 fs-18">این بخش مخصوص مدیر کل سامانه است</h3>
         <p className="muted small" style={{ maxWidth: 540, lineHeight: 1.95 }}>
-          سرویس‌های <span className="ltr">/admin/</span> در سرور اصلی با بررسی نقش JWT امن شده‌اند (در صورت نبود دسترسی خطای ۴۰۳ برمی‌گردانند).
-          {isMock ? ' در محیط آزمایشی می‌توانید با تغییر زمینه فعال به نقش مدیر کل این پنل را آزمایش کنید:' : ' اگر حساب شما دسترسی مدیر کل دارد، روی دکمه زیر بزنید تا زمینه نقش شما تغییر کند:'}
+          اگر حساب شما دسترسی مدیر کل دارد، روی دکمه زیر بزنید تا زمینه فعال شما به مدیر کل تغییر کند.
         </p>
         {error && <Alert tone="danger">{error}</Alert>}
         <Button variant="primary" size="lg" icon={ShieldCheck} loading={busy} onClick={enterAsAdmin}>تغییر زمینه فعال به مدیر کل</Button>
@@ -76,7 +75,7 @@ function AdminContent() {
   const ov = overviewQ.data || {};
 
   const grantSuperAdmin = async (u) => {
-    const ok = await confirm({ title: 'اعطای دسترسی مدیر کل', message: `به کاربر «${u.first_name} ${u.last_name}» دسترسی Super Admin اعطا شود؟`, tone: 'warning' });
+    const ok = await confirm({ title: 'اعطای دسترسی مدیر کل', message: `به کاربر «${u.first_name} ${u.last_name}» دسترسی مدیر کل اعطا شود؟`, tone: 'warning' });
     if (!ok) return;
     try {
       await data.mutate('postadmin_users_id_super_admin', { pathParams: { id: u.id }, body: {} });
@@ -109,8 +108,8 @@ function AdminContent() {
 
       {section === 'users' ? (
         <SectionCard
-          title="کاربران پلتفرم (/admin/users/)"
-          subtitle="جست‌وجوی نام یا شماره همراه و مدیریت نقش مدیر کل (POST و DELETE /admin/users/{id}/super-admin/)"
+          title="کاربران پلتفرم"
+          subtitle="جست‌وجوی نام یا شماره همراه و مدیریت نقش مدیر کل"
           icon={Users}
         >
           <div className="mb-16">
@@ -127,15 +126,15 @@ function AdminContent() {
               { key: 'actions', label: 'مدیریت نقش مدیر کل', render: (u) => (
                 <div className="row gap-6" onClick={(e) => e.stopPropagation()}>
                   {u.role !== 'super_admin'
-                    ? <Button size="xs" variant="soft" icon={ShieldCheck} onClick={() => grantSuperAdmin(u)}>اعطای Super Admin</Button>
-                    : <Button size="xs" variant="danger-soft" icon={UserX} onClick={() => revokeSuperAdmin(u)}>لغو Super Admin</Button>}
+                    ? <Button size="xs" variant="soft" icon={ShieldCheck} onClick={() => grantSuperAdmin(u)}>اعطای دسترسی مدیر کل</Button>
+                    : <Button size="xs" variant="danger-soft" icon={UserX} onClick={() => revokeSuperAdmin(u)}>لغو دسترسی مدیر کل</Button>}
                 </div>
               ) },
             ]}
           />
         </SectionCard>
       ) : (
-        <SectionCard title="ساختمان‌های سامانه (/admin/apartments/)" subtitle="جست‌وجو با پارامتر q سرویس GET /admin/apartments/">
+        <SectionCard title="ساختمان‌های سامانه" subtitle="جست‌وجوی ساختمان‌ها با نام">
           <div className="mb-16"><Input value={aptQ} onChange={(e) => setAptQ(e.target.value)} placeholder="نام ساختمان..." /></div>
           <DataTable
             loading={aptsQ.loading}
@@ -143,7 +142,7 @@ function AdminContent() {
             columns={[
               { key: 'title', label: 'عنوان ساختمان', render: (a) => <b>{a.title}</b> },
               { key: 'status', label: 'وضعیت', render: (a) => <Badge tone="mint">{a.status || 'active'}</Badge> },
-              { key: 'id', label: 'شناسه ساختمان (apartment_id)', render: (a) => <span className="ltr small muted">{a.id}</span> },
+              { key: 'id', label: 'شناسه ساختمان', render: (a) => <span className="ltr small muted">{a.id}</span> },
             ]}
           />
         </SectionCard>

@@ -81,7 +81,7 @@ export function autoCell(value, field = '') {
   if (typeof value === 'boolean') return value ? <Badge tone="mint">بله</Badge> : <Badge tone="gray">خیر</Badge>;
   if (typeof value === 'object') {
     if (Array.isArray(value)) return `${formatNumber(value.length)} مورد`;
-    return value.name || value.title || value.full_name || value.option || JSON.stringify(value).slice(0, 50);
+    return value.name || value.title || value.full_name || value.option || value.label || 'جزئیات';
   }
   if (/status/.test(field)) return <StatusBadge status={value} />;
   if (field === 'role') return statusLabel(value) || value;
@@ -189,7 +189,7 @@ export function FilterToolbar({ search, onSearch, placeholder = 'جست‌وجو
 export function ExportButton({ filename = 'parteman-report.csv', columns, rows = [] }) {
   const exportNow = async () => {
     const { downloadCsv } = await import('../utils/format.js');
-    downloadCsv(filename, columns.map((c) => ({ label: c.label, value: (r) => { const v = c.render ? c.render(r) : r[c.key]; return typeof v === 'object' && v !== null ? (v.props ? '' : JSON.stringify(v)) : v; } })), rows);
+    downloadCsv(filename, columns.map((c) => ({ label: c.label, value: (r) => { const v = c.render ? c.render(r) : r[c.key]; return typeof v === 'object' && v !== null ? (v.props ? '' : (Array.isArray(v) ? `${v.length} مورد` : (v.label || v.name || v.title || v.full_name || v.option || 'جزئیات'))) : v; } })), rows);
   };
   return <button type="button" className="btn btn-outline btn-sm" onClick={exportNow} disabled={!rows.length}><Download size={15} /> خروجی CSV</button>;
 }

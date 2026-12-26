@@ -1,26 +1,26 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Smartphone, Lock, KeyRound, UserCheck, Sparkles, Users, ShieldCheck, Home, PhoneCall, Wifi, LogIn } from 'lucide-react';
-import { Button, Alert, Badge } from '../../design-system/primitives.jsx';
+import { Building2, Smartphone, Lock, KeyRound, UserCheck, Sparkles, Users, ShieldCheck, Home, PhoneCall, LogIn } from 'lucide-react';
+import { Button, Alert } from '../../design-system/primitives.jsx';
 import { Input, Switch } from '../../design-system/form.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { exec, send, operationMap } from '../../api/client.js';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { BuildingArt } from '../../assets/BuildingArt.jsx';
 import { isValidIranMobile, normalizePhone, toEnglishDigits } from '../../utils/format.js';
-import { roleLabel } from '../../utils/labels.js';
 import CaptchaWidget from './CaptchaWidget.jsx';
 
 export default function LoginPage() {
-  const { loginWithPassword, completeSession, isMock, isAuthenticated, loginAsDemoRole, activateMock, switchToLive, checkConnectionNow, connection } = useAuth();
+  const { loginWithPassword, completeSession, isAuthenticated } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [tab, setTab] = useState('password'); // password | otp | register | forgot
-  const [phone, setPhone] = useState('09120000000');
-  const [password, setPassword] = useState('Demo@1234');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
+  const [regPassword, setRegPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState(1); // otp flow step: 1 phone -> 2 code
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,6 @@ export default function LoginPage() {
   const [regMethod, setRegMethod] = useState('captcha'); // captcha | direct
   const [otpLoginMode, setOtpLoginMode] = useState('login'); // login | register
   const [otpKind, setOtpKind] = useState('session'); // session | generic (for forgot)
-  const [roleDemoBusy, setRoleDemoBusy] = useState('');
 
   const clearMsgs = () => { setFieldErrors({}); setBanner(null); };
 
@@ -179,13 +178,6 @@ export default function LoginPage() {
     });
   };
 
-  const quickDemo = async (role) => {
-    setRoleDemoBusy(role);
-    try { await loginAsDemoRole(role); }
-    catch (e) { toast.error(e?.message || 'ورود نمایشی ناموفق بود.'); }
-    finally { setRoleDemoBusy(''); }
-  };
-
   return (
     <div className="login-shell">
       <div className="login-form-side">
@@ -194,7 +186,6 @@ export default function LoginPage() {
             <span className="brand-mark" style={{ width: 44, height: 44, borderRadius: 14 }}><Building2 size={25} /></span>
             <span>پارتمان</span>
           </div>
-          <Badge tone={isMock ? 'amber' : 'mint'} dot>{isMock ? 'محیط آزمایشی موقت' : 'متصل به بک‌اند اصلی'}</Badge>
         </div>
 
         {isAuthenticated && (
@@ -204,8 +195,8 @@ export default function LoginPage() {
         )}
 
         <div className="login-welcome">
-          <h1>{tab === 'password' ? 'خوش آمدید به پارتمان' : tab === 'otp' ? 'ورود با کد تأیید (OTP)' : tab === 'register' ? 'ساخت حساب کاربری جدید' : 'بازیابی رمز عبور'}</h1>
-          <p>{tab === 'password' ? 'با شماره همراه و رمز عبور وارد ساختمان، واحد و حساب کاربری خود شوید.' : tab === 'otp' ? 'ورود سریع و امن با کد یکبارمصرف پیامکی (سرویس رسمی Auth).' : tab === 'register' ? 'ثبت‌نام و تأیید هویت مطابق قرارداد سرور Hamsadeh.' : 'دریافت کد یکبارمصرف و تعیین رمز عبور جدید.'}</p>
+          <h1>{tab === 'password' ? 'خوش آمدید به پارتمان' : tab === 'otp' ? 'ورود با کد تأیید' : tab === 'register' ? 'ساخت حساب کاربری جدید' : 'بازیابی رمز عبور'}</h1>
+          <p>{tab === 'password' ? 'با شماره همراه و رمز عبور وارد ساختمان، واحد و حساب کاربری خود شوید.' : tab === 'otp' ? 'ورود سریع و امن با کد یکبارمصرف پیامکی.' : tab === 'register' ? 'ثبت‌نام و ساخت حساب کاربری جدید در پارتمان.' : 'دریافت کد یکبارمصرف و تعیین رمز عبور جدید.'}</p>
         </div>
 
         <div className="auth-methods">
@@ -220,7 +211,7 @@ export default function LoginPage() {
         {tab === 'password' && (
           <form onSubmit={handlePasswordLogin} noValidate>
             <div className="stack">
-              <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="09120000000" />
+              <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="09121234567" />
               <Input label="رمز عبور" icon={Lock} type="password" required ltr value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} placeholder="••••••••" autoComplete="current-password" />
               <div className="row between wrap">
                 <Switch label="نشست وب با کپچا" checked={useSessionCaptcha} onChange={setUseSessionCaptcha} />
@@ -247,8 +238,8 @@ export default function LoginPage() {
             {step === 1 ? (
               <div className="stack">
                 <div className="segmented w-full">
-                  <button type="button" className={mobileSessionType === 'mobile' ? 'active flex-1' : 'flex-1'} onClick={() => setMobileSessionType('mobile')}>جلسه موبایل (/mobile/)</button>
-                  <button type="button" className={mobileSessionType === 'web' ? 'active flex-1' : 'flex-1'} onClick={() => setMobileSessionType('web')}>جلسه وب (/web/)</button>
+                  <button type="button" className={mobileSessionType === 'mobile' ? 'active flex-1' : 'flex-1'} onClick={() => setMobileSessionType('mobile')}>جلسه موبایل</button>
+                  <button type="button" className={mobileSessionType === 'web' ? 'active flex-1' : 'flex-1'} onClick={() => setMobileSessionType('web')}>جلسه وب</button>
                 </div>
                 <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="0912..." />
                 {mobileSessionType === 'web' && <CaptchaWidget onVerifiedChange={(ok, token) => { setCaptchaOk(ok); setCaptchaToken(token); }} />}
@@ -256,8 +247,8 @@ export default function LoginPage() {
               </div>
             ) : (
               <form onSubmit={verifyOtpLogin} className="stack" noValidate>
-                <Alert tone="info">کد ۶ رقمی به شماره <b className="ltr">{phone}</b> ارسال شد.{isMock && ' در محیط آزمایشی کد ۱۲۳۴۵۶ است.'}</Alert>
-                <Input label="کد یکبارمصرف" required ltr inputMode="numeric" placeholder="۱۲۳۴۵۶" value={otp} onChange={(e) => setOtp(e.target.value)} error={fieldErrors.otp_code} maxLength={6} inputClassName="otp-input" />
+                <Alert tone="info">کد ۶ رقمی به شماره <b className="ltr">{phone}</b> ارسال شد.</Alert>
+                <Input label="کد یکبارمصرف" required ltr inputMode="numeric" placeholder="شش رقم" value={otp} onChange={(e) => setOtp(e.target.value)} error={fieldErrors.otp_code} maxLength={6} inputClassName="otp-input" />
                 <div className="segmented w-full">
                   <button type="button" className={otpLoginMode === 'login' ? 'active flex-1' : 'flex-1'} onClick={() => setOtpLoginMode('login')}>تأیید و ورود</button>
                   {mobileSessionType === 'mobile' && <button type="button" className={otpLoginMode === 'register' ? 'active flex-1' : 'flex-1'} onClick={() => setOtpLoginMode('register')}>تکمیل ثبت‌نام همراه</button>}
@@ -301,7 +292,7 @@ export default function LoginPage() {
               </div>
             ) : (
               <form onSubmit={verifyRegister} className="stack" noValidate>
-                <Alert tone="info">کد ثبت‌نام به <b className="ltr">{phone}</b> ارسال شد.{isMock && ' کد: ۱۲۳۴۵۶'}</Alert>
+                <Alert tone="info">کد ثبت‌نام به <b className="ltr">{phone}</b> ارسال شد.</Alert>
                 <Input label="کد تأیید ثبت‌نام" required ltr value={otp} onChange={(e) => setOtp(e.target.value)} error={fieldErrors.otp_code} inputClassName="otp-input" />
                 <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>تأیید و ایجاد حساب</Button>
                 <Button variant="ghost" size="sm" onClick={() => setStep(1)}>بازگشت به مرحله قبل</Button>
@@ -336,33 +327,6 @@ export default function LoginPage() {
             <div className="mt-12 text-center"><button type="button" className="link-btn" onClick={() => switchTab('password')}>بازگشت به ورود با رمز عبور</button></div>
           </div>
         )}
-
-        {/* Temporary swappable Mock / Demo entry box */}
-        <div className="demo-credentials">
-          <div className="between wrap gap-8">
-            <strong>{isMock ? 'اطلاعات ورود در محیط آزمایشی موقت' : 'بک‌اند در دسترس نیست؟ محیط آزمایشی موقت'}</strong>
-            <Button variant="ghost" size="xs" icon={Wifi} loading={connection.checking} onClick={async () => {
-              const ok = await checkConnectionNow();
-              toast[ok ? 'success' : 'error'](ok ? 'ارتباط با سرور اصلی برقرار است.' : 'سرور اصلی هنوز در دسترس نیست؛ می‌توانید از حالت موقت آزمایشی استفاده کنید.');
-            }}>بررسی سرور اصلی</Button>
-          </div>
-          {isMock ? (
-            <>
-              <p className="mt-8">شماره همراه: <b className="ltr">09120000000</b> • رمز عبور: <b className="ltr">Demo@1234</b> • کد پیامک: <b className="ltr">123456</b></p>
-              <div className="demo-role-pills">
-                {['manager', 'owner', 'resident', 'super_admin'].map((r) => (
-                  <Button key={r} size="xs" variant="white" loading={roleDemoBusy === r} onClick={() => quickDemo(r)}>{roleLabel(r)}</Button>
-                ))}
-                {!isAuthenticated && null}
-              </div>
-              {!isMock && <Button className="mt-8" size="sm" variant="dark" onClick={() => switchToLive()}>رفتن به حالت سرور اصلی</Button>}
-            </>
-          ) : (
-            <div className="mt-8 row wrap gap-8">
-              <Button size="sm" variant="dark" icon={Sparkles} onClick={() => activateMock(true)}>فعال‌سازی موقت حالت آزمایشی</Button>
-            </div>
-          )}
-        </div>
       </div>
 
       <div className="login-brand-side">

@@ -123,7 +123,7 @@ export default function VendorsPage() {
       <FormModal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="ثبت فروشگاه یا پیمانکار جدید"
-        description="سرویس رسمی POST /vendors/"
+
         operation="postvendors" fields={vendorFields}
         valuesBodyBuilder={(v) => ({ name: v.name, category: v.category || 'خدمات عمومی', location: v.location || '', phone: v.phone || '', note: v.note || '' })}
         onSuccess={() => { setCreateOpen(false); q.refetch(); }}

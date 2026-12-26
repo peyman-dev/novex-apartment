@@ -35,7 +35,7 @@ export default function AccessPage() {
 
       {tab === 'points' && (
         <CrudSection
-          title="نقاط تردد مجتمع" subtitle="درب اصلی، درب پارکینگ، ورودی لابی — سرویس /access/points/"
+          title="نقاط تردد مجتمع" subtitle="درب اصلی، درب پارکینگ و ورودی لابی"
           listOp="getaccess_points" params={{ page: 1, limit: 100 }}
           createOp="postaccess_points" createLabel="ثبت نقطه تردد جدید" createFields={pointFields}
           editOp="putaccess_points_id" editFields={pointFields}
@@ -51,7 +51,7 @@ export default function AccessPage() {
 
       {tab === 'credentials' && (
         <CrudSection
-          title="اعتبارنامه‌ها و کارت‌های تردد" subtitle="صدور و تغییر وضعیت کارت تردد (PUT — حذف در OpenAPI تعریف نشده است)"
+          title="اعتبارنامه‌ها و کارت‌های تردد" subtitle="صدور کارت تردد و تغییر وضعیت آن"
           listOp="getaccess_credentials" params={{ page: 1, limit: 100 }}
           createOp="postaccess_credentials" createLabel="صدور کارت / اعتبارنامه جدید" createFields={credentialFields}
           editOp="putaccess_credentials_id" editFields={credentialEditFields}
@@ -70,14 +70,14 @@ export default function AccessPage() {
 
       {tab === 'locks' && (
         <CrudSection
-          title="وضعیت قفل‌های واحدها" subtitle="کنترل دسترسی ورودی واحدها به دلایل امنیتی یا بدهی شارژ (سرویس /access/locks/ — فقط ایجاد/ثبت حالت)"
+          title="وضعیت قفل‌های واحدها" subtitle="قفل‌کردن ورودی واحدها به دلایل امنیتی یا بدهی شارژ"
           listOp="getaccess_locks" params={{ page: 1, limit: 100 }}
           createOp="postaccess_locks" createLabel="ثبت دستور قفل / بازقفل"
           createFields={[
             { name: 'unit_id', type: 'entity', entity: 'units', label: 'واحد', required: true, full: true },
             { name: 'is_locked', type: 'switch', label: 'قفل واحد فعال شود', defaultValue: true },
             { name: 'status', type: 'select', label: 'وضعیت قفل', options: [{ value: 'locked', label: 'قفل‌شده' }, { value: 'unlocked', label: 'باز (آزاد)' }], defaultValue: 'locked' },
-            { name: 'lock_on_debt', type: 'select', label: 'قفل به دلیل بدهی؟', options: [{ value: 'true', label: 'بله (true)' }, { value: 'false', label: 'خیر (false)' }], defaultValue: 'false' },
+            { name: 'lock_on_debt', type: 'select', label: 'قفل به دلیل بدهی؟', options: [{ value: 'true', label: 'بله' }, { value: 'false', label: 'خیر' }], defaultValue: 'false' },
             { name: 'reason', label: 'دلیل تغییر وضعیت قفل', full: true },
           ]}
           editOp="postaccess_locks" editLabel="ثبت فرمان جدید برای واحد" editFields={[
@@ -98,7 +98,7 @@ export default function AccessPage() {
 
       {tab === 'events' && (
         <CrudSection
-          title="سوابق رویدادهای ورود و خروج" subtitle="دریافت و ثبت رویداد تردد (سرویس /access/events/)"
+          title="سوابق رویدادهای ورود و خروج" subtitle="دریافت و ثبت رویدادهای ورود و خروج واحدها"
           listOp="getaccess_events" params={{ page: 1, limit: 100 }}
           createOp="postaccess_events" createLabel="ثبت رویداد دستی تردد"
           createFields={[

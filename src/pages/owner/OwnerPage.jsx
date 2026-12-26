@@ -53,13 +53,13 @@ export default function OwnerPage() {
       <Tabs value={tab} onChange={setTab} items={[
         { id: 'residents', label: 'ساکنین من', icon: Users },
         { id: 'management', label: 'مدیریت واحدها و تغییر ساکن', icon: Building2 },
-        { id: 'bills', label: 'قبوض مالک (/owner/bills/)', icon: FileText, count: billsQ.count || undefined },
+        { id: 'bills', label: 'قبوض مالک', icon: FileText, count: billsQ.count || undefined },
         { id: 'reports', label: 'گزارش‌های مالک و ساکنین', icon: HandCoins },
       ]} />
 
       {tab === 'residents' && (
         <CrudSection
-          title="فهرست ساکنین واحدهای من" subtitle="دریافت از سرویس /owner/residents/"
+          title="فهرست ساکنین واحدهای من" subtitle="ساکنین ثبت‌شده در واحدهای شما"
           icon={Users}
           listOp="getowner_residents" params={{ page: 1, limit: 100 }}
           createOp="postowner_residents" createLabel="ثبت ساکن جدید"
@@ -77,7 +77,7 @@ export default function OwnerPage() {
       )}
 
       {tab === 'management' && (
-        <SectionCard title="مدیریت واحدها (/owner/units/management/)" subtitle="مشاهده وضعیت واحد و تغییر مستقیم ساکن هر واحد از طریق PUT /owner/units/{unit_id}/resident/">
+        <SectionCard title="مدیریت واحدها" subtitle="مشاهده وضعیت واحدها و تغییر ساکن هر واحد">
           <DataTable
             loading={managementQ.loading}
             rows={managementQ.items.length ? managementQ.items : unitsQ.items}
@@ -95,7 +95,7 @@ export default function OwnerPage() {
 
       {tab === 'bills' && (
         <CrudSection
-          title="قبوض صادرشده برای واحدهای مالک" subtitle="سرویس GET /owner/bills/"
+          title="قبوض صادرشده برای واحدهای مالک"
           icon={FileText} listOp="getowner_bills" params={{ page: 1, limit: 100 }}
           statusOptions={[{ value: 'paid', label: 'پرداخت شده' }, { value: 'unpaid', label: 'پرداخت نشده' }]}
           columns={[
@@ -111,7 +111,7 @@ export default function OwnerPage() {
       {tab === 'reports' && (
         <div className="stack-lg">
           <CrudSection
-            title="گزارش مالی مالک (/owner/reports/owner/)" listOp="getowner_reports_owner" params={{ page: 1, limit: 100 }}
+            title="گزارش مالی مالک" listOp="getowner_reports_owner" params={{ page: 1, limit: 100 }}
             columns={[
               { key: 'unit_title', label: 'واحد' }, { key: 'title', label: 'عنوان صورتحساب' },
               { key: 'amount', label: 'مبلغ', render: (r) => moneyCell(r.amount) },
@@ -119,7 +119,7 @@ export default function OwnerPage() {
             ]}
           />
           <CrudSection
-            title="گزارش ساکنین واحدها (/owner/reports/residents/)" listOp="getowner_reports_residents" params={{ page: 1, limit: 100 }}
+            title="گزارش ساکنین واحدها" listOp="getowner_reports_residents" params={{ page: 1, limit: 100 }}
             columns={[
               { key: 'title', label: 'واحد', render: (u) => <span className="fw-700">{u.title || u.unit_title}</span> },
               { key: 'resident_name', label: 'نام ساکن' }, { key: 'resident_phone', label: 'تلفن ساکن', render: (r) => <span className="ltr">{r.resident_phone || '—'}</span> },
@@ -130,7 +130,7 @@ export default function OwnerPage() {
         </div>
       )}
 
-      <Modal open={Boolean(unitDetail)} onClose={() => setUnitDetail(null)} title={unitDetail ? `تغییر ساکن واحد ${unitDetail.title}` : ''} description="دریافت جزئیات از GET /owner/units/management/{unit_id}/ و ثبت ساکن با PUT /owner/units/{unit_id}/resident/">
+      <Modal open={Boolean(unitDetail)} onClose={() => setUnitDetail(null)} title={unitDetail ? `تغییر ساکن واحد ${unitDetail.title}` : ''} description="ساکن جدید را انتخاب و تغییرات را ثبت کنید.">
         {unitDetail && <UnitResidentChange unit={unitDetail} onDone={() => setUnitDetail(null)} />}
       </Modal>
     </div>

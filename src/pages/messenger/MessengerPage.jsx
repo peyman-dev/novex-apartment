@@ -182,8 +182,8 @@ export default function MessengerPage() {
         subtitle="گفتگوی خصوصی و گروهی ساختمان در یک فضای امن و یکپارچه"
         icon={MessageCircle}
         actions={<>
-          <Badge tone={wsRoomState === 'open' || wsRoomState === 'mock' ? 'mint' : wsRoomState === 'connecting' ? 'amber' : 'gray'} dot>
-            {wsRoomState === 'mock' ? 'کانال لحظه‌ای (حالت آزمایشی)' : wsRoomState === 'open' ? 'وب‌سوکت متصل' : 'سرویس پیام REST'}
+          <Badge tone={wsRoomState === 'connecting' ? 'amber' : 'mint'} dot>
+            {wsRoomState === 'connecting' ? 'در حال اتصال' : 'آنلاین'}
           </Badge>
         </>}
       />
@@ -205,7 +205,7 @@ export default function MessengerPage() {
             <SearchInput value={roomSearch} onChange={setRoomSearch} placeholder="جست‌وجوی نام اتاق..." size="sm" />
             {groupStatusQ.data && (
               <div className="muted small" style={{ fontSize: 10.5 }}>
-                وضعیت گروه‌های ساختمانی: {groupStatusQ.data.exists ? 'دارای گروه فعال' : 'گروهی ساخته نشده است'} • خروجی سرویس groups/status
+                وضعیت گروه‌های ساختمانی: {groupStatusQ.data.exists ? 'دارای گروه فعال' : 'گروهی ساخته نشده است'}
               </div>
             )}
           </div>
@@ -251,7 +251,7 @@ export default function MessengerPage() {
                   <div>
                     <div className="fw-800 fs-14">{activeRoom?.name || activeRoom?.title || 'گفتگو'}</div>
                     <div className="muted small" style={{ fontSize: 11 }}>
-                      {activeRoom?.room_type === 'group' ? 'گفتگوی گروهی ساختمان' : 'گفتگوی خصوصی'} • {wsRoomState === 'mock' ? 'همگام‌سازی زنده آزمایشی' : 'پلتفرم پیام‌رسان'}
+                      {activeRoom?.room_type === 'group' ? 'گفتگوی گروهی ساختمان' : 'گفتگوی خصوصی'} • پیام‌رسان زنده
                     </div>
                   </div>
                 </div>
@@ -324,8 +324,8 @@ export default function MessengerPage() {
       <NewPrivateModal open={newPrivateOpen} onClose={() => setNewPrivateOpen(false)} onDone={(room) => { setNewPrivateOpen(false); roomsQ.refetch(); inboxQ.refetch(); if (room?.id) selectRoom(room); }} />
 
       {/* Room info modal: calls GET /chat/rooms/{id}/, /info/, /private/ */}
-      <Modal open={infoOpen} onClose={() => setInfoOpen(false)} title="اطلاعات و جزئیات اتاق گفتگو" size="md" description="اطلاعات دقیق دریافت‌شده از سرویس‌های رسمی OpenAPI چت">
-        {infoOpen && activeRoom && <RoomInfoBox room={activeRoom} wsRoomState={wsRoomState} wsHistoryState={wsHistoryState} onDeleteRoom={deleteRoom} />}
+      <Modal open={infoOpen} onClose={() => setInfoOpen(false)} title="اطلاعات و جزئیات اتاق گفتگو" size="md" description="جزئیات و اعضای این گفتگو">
+        {infoOpen && activeRoom && <RoomInfoBox room={activeRoom} onDeleteRoom={deleteRoom} />}
       </Modal>
     </div>
   );
@@ -342,7 +342,7 @@ function ChatComposer({ onSend, onAttach }) {
   };
   return (
     <form className="chat-composer" onSubmit={submit}>
-      <button type="button" className="btn btn-soft btn-md" style={{ borderRadius: '50%', width: 44, height: 44, padding: 0 }} onClick={() => fileRef.current?.click()} title="ارسال پیوست فایل (POST /chat/attachments/)">
+      <button type="button" className="btn btn-soft btn-md" style={{ borderRadius: '50%', width: 44, height: 44, padding: 0 }} onClick={() => fileRef.current?.click()} title="ارسال پیوست فایل">
         <Paperclip size={19} />
       </button>
       <input ref={fileRef} type="file" hidden accept="image/*,.pdf,.txt,.doc,.docx" onChange={(e) => { const f = e.target.files?.[0]; if (f) onAttach(f); e.target.value = ''; }} />
@@ -394,7 +394,7 @@ function NewPrivateModal({ open, onClose, onDone }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="شروع گفتگوی خصوصی با همسایه" description="فهرست اعضا از GET /chat/members/ و ساخت اتاق از POST /chat/rooms/private/">
+    <Modal open={open} onClose={onClose} title="شروع گفتگوی خصوصی با همسایه" description="یک همسایه را انتخاب کنید تا گفتگوی خصوصی آغاز شود.">
       <div className="stack">
         {membersQ.loading ? <p className="muted small">در حال دریافت فهرست همسایه‌ها...</p> : membersQ.items.map((m) => (
           <div key={m.id} className="row between card" style={{ padding: '10px 14px' }}>
@@ -413,11 +413,10 @@ function NewPrivateModal({ open, onClose, onDone }) {
   );
 }
 
-function RoomInfoBox({ room, wsRoomState, wsHistoryState, onDeleteRoom }) {
+function RoomInfoBox({ room, onDeleteRoom }) {
   const isGroup = room.room_type === 'group';
   const baseQ = useQuery('getchat_rooms_id', { params: { id: room.id }, enabled: true });
   const infoQ = useQuery('getchat_rooms_id_info', { params: { id: room.id }, enabled: true });
-  const privQ = useQuery('getchat_rooms_id_private', { params: { id: room.id }, enabled: !isGroup });
   return (
     <div className="stack">
       <DetailGrid data={{ ...(baseQ.data || {}), ...(infoQ.data || {}) }} fields={[
@@ -426,9 +425,6 @@ function RoomInfoBox({ room, wsRoomState, wsHistoryState, onDeleteRoom }) {
         { key: 'members_count', label: 'تعداد اعضا (در گروه)' },
         { key: 'id', label: 'شناسه اتاق', full: true },
       ]} />
-      {wsHistoryState && <div className="small muted">کانال تاریخچه/سایدبار WebSocket ({operationMap.ws_chat_history.path}): {wsHistoryState === 'mock' ? 'حالت آزمایشی' : wsHistoryState}</div>}
-      {wsRoomState && <div className="small muted">کانال اتاق WebSocket ({operationMap.ws_chat_room.path}): {wsRoomState === 'mock' ? 'حالت آزمایشی' : wsRoomState}</div>}
-      {privQ.data && <div className="small muted">اطلاعات گفتگوی خصوصی (/private/) دریافت شد.</div>}
       <div className="row justify-end">
         <Button variant="danger-soft" size="sm" icon={Trash2} onClick={onDeleteRoom} confirmMessage="حذف">
           {isGroup ? 'حذف این گروه' : 'حذف و بستن گفتگوی خصوصی'}

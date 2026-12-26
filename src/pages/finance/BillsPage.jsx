@@ -214,7 +214,7 @@ function AllBillsTab() {
             <IconButton icon={FileText} size="sm" variant="soft" label="مشاهده صورت‌حساب" onClick={() => setStmtBill(row)} />
           </>
         )}
-        editOp="putbills_id" editLabel="ویرایش قبض" editTitle="ویرایش کامل قبض (PUT)" editFields={billFields} editSize="md"
+        editOp="putbills_id" editLabel="ویرایش قبض" editTitle="ویرایش کامل قبض" editFields={billFields} editSize="md"
         editInitialValues={(r) => ({ title: r.title, code: String(r.code || ''), unit_id: r.unit_id || '', description: r.description || '' })}
         deleteOp="deletebills_id" deleteConfirmMessage="آیا از حذف این قبض مطمئن هستید؟"
         onRowClick={(b) => setBillDetail(b)}
@@ -257,7 +257,7 @@ function AllBillsTab() {
       <FormModal
         open={Boolean(sharesBill)} onClose={() => setSharesBill(null)}
         title={`ثبت سهم واحدها برای قبض ${sharesBill ? toPersianDigits(sharesBill.code) : ''}`}
-        description="سرویس POST /bills/{id}/shares/ — واحدهایی را که سهم این قبض را پرداخت می‌کنند انتخاب کنید."
+        description="واحدهایی را که سهم این قبض را پرداخت می‌کنند انتخاب کنید."
         operation="postbills_id_shares" pathParams={{ id: sharesBill?.id }}
         columns={1} size="md"
         fields={[{
@@ -305,7 +305,7 @@ function BillDetailBox({ bill, onOpenStatement, onEditShares }) {
 
   return (
     <div className="stack">
-      {q.loading && !q.data ? <p className="muted small">در حال دریافت جزئیات از سرور...</p> : (
+      {q.loading && !q.data ? <p className="muted small">در حال دریافت جزئیات...</p> : (
         <>
           <div className="between wrap gap-10 card card-padded" style={{ background: '#f7f8ff', borderRadius: 16 }}>
             <div className="row gap-8 align-center wrap">
@@ -327,7 +327,7 @@ function BillDetailBox({ bill, onOpenStatement, onEditShares }) {
               <Button size="sm" variant="soft" icon={Users} onClick={onEditShares}>تخصیص سهم واحدها</Button>
             </div>
             <Button size="sm" variant="soft" onClick={() => { setPatchTitle(b.title || ''); setPatchDesc(b.description || ''); setPatchOpen((v) => !v); }}>
-              {patchOpen ? 'بستن فرم ویرایش' : 'ویرایش جزئی (PATCH)'}
+              {patchOpen ? 'بستن فرم ویرایش' : 'ویرایش جزئی'}
             </Button>
           </div>
         </>
@@ -415,7 +415,7 @@ function HistoryTab({ isOwner }) {
   return (
     <CrudSection
       title={isOwner ? 'تاریخچه پرداخت‌های ثبت‌شده' : 'تاریخچه پرداخت‌های انجام‌شده ساکن'}
-      subtitle="دریافت از سرویس تاریخچهٔ مالی"
+      subtitle="تاریخچهٔ پرداخت‌ها و بدهی‌های قبض"
       icon={History} listOp="getresident_history" params={{ page: 1, page_size: 50 }} pageSize={10}
       columns={[
         { key: 'title', label: 'عنوان قبض', render: (r) => <span className="fw-700">{r.title || '—'}</span> },

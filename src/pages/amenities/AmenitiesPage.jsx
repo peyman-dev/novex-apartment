@@ -54,7 +54,7 @@ export default function AmenitiesPage() {
 
       {tab === 'amenities' && (
         <CrudSection
-          title="امکانات قابل رزرو" subtitle="سرویس‌های GET، POST، PUT و DELETE /amenities/ — برای مشاهده و مدیریت رزروها به تب «درخواست‌ها و رزروها» بروید."
+          title="امکانات قابل رزرو" subtitle="برای مشاهده و مدیریت رزروها به تب «درخواست‌ها و رزروها» بروید."
           icon={Sparkles}
           listOp="getamenities" params={{ page: 1, limit: 100 }}
           createOp="postamenities" createLabel="افزودن امکان جدید" createFields={amenityFields}

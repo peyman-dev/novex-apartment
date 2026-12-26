@@ -186,7 +186,7 @@ export function AuthProvider({ children }) {
         await exec(healthId, { timeout: 1700 });
         if (cancelled) return;
         applyMode('live', 'live-healthy');
-        setConnection({ reachable: true, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'اتصال به سرور اصلی برقرار است' });
+        setConnection({ reachable: true, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است' });
         sessionStore.del('parteman.sessionKind');
         if (getAccessToken() && sessionStore.get('parteman.userLoggedOut') !== '1') {
           try { await hydrateSession(); } catch (e) {
@@ -199,7 +199,7 @@ export function AuthProvider({ children }) {
         // Backend unreachable in auto mode -> temporary replaceable mock adapter as allowed by specification.
         localStore.del(PREF_KEY);
         setModePreferenceState('auto');
-        setConnection({ reachable: false, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'سرور اصلی در این محیط در دسترس نیست' });
+        setConnection({ reachable: false, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط با برنامه برقرار نشد' });
         try {
           await startDemoSession('manager', { navigate: false, reason: 'backend-unreachable' });
         } catch {
@@ -233,7 +233,7 @@ export function AuthProvider({ children }) {
     // Canonical SimpleJWT contract returns TokenPair directly and is guaranteed by OpenAPI schema.
     const res = await exec('postauth_token', { body: cleanBody });
     tokens = extractTokens(res);
-    if (!tokens?.access) throw new Error('پاسخ ورود شامل توکن دسترسی نبود.');
+    if (!tokens?.access) throw new Error('ورود انجام نشد. لطفاً دوباره تلاش کنید.');
     setTokenStore(tokens);
     await hydrateSession();
     sessionStore.del('parteman.userLoggedOut');
@@ -247,7 +247,7 @@ export function AuthProvider({ children }) {
   const completeSession = useCallback(async (res, redirectTo) => {
     const tokens = extractTokens(res);
     if (tokens?.access) setTokenStore(tokens);
-    if (!getAccessToken()) throw new Error('ورود انجام نشد؛ توکن معتبر دریافت نشد.');
+    if (!getAccessToken()) throw new Error('ورود انجام نشد. لطفاً دوباره تلاش کنید.');
     await hydrateSession();
     sessionStore.del('parteman.userLoggedOut');
     sessionStore.set('parteman.sessionKind', getTransportMode() === 'mock' ? 'mock' : 'live');
@@ -300,7 +300,7 @@ export function AuthProvider({ children }) {
   const activateMock = useCallback(async (withDemoUser = true) => {
     localStore.set(PREF_KEY, 'mock');
     setModePreferenceState('mock');
-    setConnection((c) => ({ ...c, reachable: null, message: 'محیط آزمایشی موقت فعال است' }));
+    setConnection((c) => ({ ...c, reachable: null, message: 'برنامه در حالت موقت فعال است' }));
     if (withDemoUser) {
       sessionStore.set('parteman.userLoggedOut', '0');
       return startDemoSession('manager', { navigate: true, reason: 'manual-mock' });
@@ -324,10 +324,10 @@ export function AuthProvider({ children }) {
     try {
       setTransportMode('live');
       await exec(findOperationId('GET', '/healthz'), { timeout: 4000 });
-      setConnection({ reachable: true, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط با سرور برقرار است.' });
+      setConnection({ reachable: true, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است.' });
       return true;
     } catch (e) {
-      setConnection({ reachable: false, checking: false, apiBaseUrl: getApiBaseUrl(), message: e?.message || 'ارتباط با سرور برقرار نشد.' });
+      setConnection({ reachable: false, checking: false, apiBaseUrl: getApiBaseUrl(), message: e?.message || 'ارتباط برقرار نشد.' });
       return false;
     } finally {
       setTransportMode(prev);

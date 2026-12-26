@@ -36,7 +36,7 @@ export default function AssetsPage() {
 
       {tab === 'storage' && (
         <CrudSection
-          title="انباری‌ها و باکس‌های ساختمان" subtitle="فهرست از GET /storage-units/ — ثبت و ویرایش و حذف نرم انباری"
+          title="انباری‌ها و باکس‌های ساختمان" subtitle="ثبت، ویرایش و حذف انباری‌ها و باکس‌ها"
           listOp="getstorage_units" params={{ page: 1, limit: 100 }}
           createOp="poststorage_units" createLabel="ثبت انباری جدید"
           createFields={storageFields()}
@@ -48,7 +48,7 @@ export default function AssetsPage() {
 
       {tab === 'assign' && (
         <CrudSection
-          title="تخصیص پارکینگ و انباری به واحدها" subtitle="بر اساس OpenAPI این بخش فقط عملیات ثبت (تخصیص) و حذف (آزادسازی) دارد و ویرایش ندارد."
+          title="تخصیص پارکینگ و انباری به واحدها" subtitle="تخصیص پارکینگ و انباری به واحدها و آزادسازی آن‌ها"
           listOp="getasset_assignments" params={{ page: 1, limit: 100 }}
           createOp="postasset_assignments" createLabel="تخصیص جدید به واحد"
           createFields={[
@@ -74,7 +74,7 @@ export default function AssetsPage() {
 
       {tab === 'profiles' && (
         <CrudSection
-          title="مشخصات پروفایل فیزیکی واحدها (/unit-profiles/)" subtitle="مشاهده متراژ و طبقه پروفایل هر واحد و ویرایش مشخصات پروفایل (PUT /unit-profiles/{unit_id}/)"
+          title="مشخصات پروفایل فیزیکی واحدها" subtitle="مشاهده متراژ و طبقه پروفایل هر واحد و ویرایش مشخصات پروفایل"
           icon={FileBox}
           listOp="getunit_profiles" params={{ page: 1, limit: 100 }}
           editOp="putunit_profiles_unit_id" editPathParam="unit_id"

@@ -48,7 +48,7 @@ export default function FundsPage() {
       </div>
 
       <CrudSection
-        title="فهرست صندوق‌ها" subtitle="دریافت وضعیت از /funds/ و خلاصه /funds/summary/"
+        title="فهرست صندوق‌ها" subtitle="مشاهده موجودی، وضعیت و خلاصهٔ صندوق‌ها"
         icon={Landmark}
         listOp="getfunds" params={{ page: 1, limit: 100 }}
         createOp="postfunds" createLabel="ایجاد صندوق جدید" createFields={fundFields}
@@ -78,14 +78,14 @@ export default function FundsPage() {
         ]}
       />
 
-      <Modal open={Boolean(entriesFund)} onClose={() => setEntriesFund(null)} title={`دفتر اسناد «${entriesFund?.title || ''}»`} size="lg" description="مشاهده و ثبت اسناد ورودی و خروجی از سرویس /funds/{id}/entries/">
+      <Modal open={Boolean(entriesFund)} onClose={() => setEntriesFund(null)} title={`دفتر اسناد «${entriesFund?.title || ''}»`} size="lg" description="مشاهده و ثبت اسناد ورودی و خروجی صندوق">
         {entriesFund && <FundEntriesBox fund={entriesFund} />}
       </Modal>
 
       <FormModal
         open={transferOpen} onClose={() => setTransferOpen(false)}
         title="انتقال وجه بین صندوق‌ها"
-        description="سرویس POST /funds/transfers/ — از صندوق انتخابی برداشت و به اولین صندوق دیگر واریز می‌شود."
+        description="از صندوق انتخابی برداشت و به اولین صندوق دیگر واریز می‌شود."
         operation="postfunds_transfers"
         fields={[
           { name: 'amount', type: 'money', label: 'مبلغ انتقال (ریال)', required: true, full: true },
@@ -114,7 +114,7 @@ function FundEntriesBox({ fund }) {
         <Button size="sm" variant="primary" onClick={() => setAddOpen(true)} icon={Plus}>ثبت سند جدید برای صندوق</Button>
       </div>
       <FundEntriesTable q={q} />
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="ثبت سند جدید صندوق" description="سرویس POST /funds/{id}/entries/">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="ثبت سند جدید صندوق" >
         {addOpen && (
           <SmartForm
             operation="postfunds_id_entries" pathParams={{ id: fund.id }}
