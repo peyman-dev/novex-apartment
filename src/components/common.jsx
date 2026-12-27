@@ -8,7 +8,7 @@ import { Button, StatusBadge, Badge, ProgressBar, Skeleton, EmptyState, ErrorSta
 import { useToast } from '../design-system/toast.jsx';
 import { SmartForm } from './SmartForm.jsx';
 import { useData } from '../contexts/DataContext.jsx';
-import { formatMoney, formatDate, formatDateTime, formatNumber, toPersianDigits } from '../utils/format.js';
+import { formatMoney, formatDate, formatDateTime, formatNumber, toPersianDigits, cleanDisplayText, isUuid, displayPhone } from '../utils/format.js';
 import { fieldLabel, statusLabel } from '../utils/labels.js';
 import { valueLabel } from '../utils/options.js';
 
@@ -82,6 +82,13 @@ export function InfoFields({ items = [], data = {}, columns }) {
       {items.map((it) => {
         const label = it.label || fieldLabel(it.key);
         let val = it.render ? it.render(safe[it.key], safe) : (it.value !== undefined ? it.value : safe[it.key]);
+        if (typeof val === 'string') {
+          const cleaned = cleanDisplayText(val, '');
+          if (!cleaned || isUuid(cleaned) || /(^|_)status_code$/.test(it.key || '')) val = undefined;
+          else if (/(^|_)(phone|mobile|phone_number)$/.test(it.key || '')) val = displayPhone(cleaned) || undefined;
+          else if (it.badge !== 'status' && it.badge !== 'value' && /(^|_)(status|state|role|priority|type|kind|direction|method|channel|audience|payer|shift|frequency|entry)$/.test(it.key || '')) val = valueLabel(cleaned);
+          else val = cleaned;
+        }
         if (val === undefined || val === null || val === '') val = <span className="muted fs-12">ثبت نشده</span>;
         else if (typeof val === 'boolean') val = val ? <Badge tone="mint">بله</Badge> : <Badge tone="gray">خیر</Badge>;
         else if (typeof val === 'string' && !it.raw && it.badge === 'status') val = <StatusBadge status={val} label={valueLabel(val)} />;

@@ -37,7 +37,7 @@ export default function SearchPage() {
     <div className="stack-lg">
       <PageHeader
         title="جست‌وجوی سراسری در ساختمان"
-        subtitle="جست‌وجو در واحدها، قبوض، شارژهای تعریف‌شده، امکانات و تیکت‌های ساختمان از طریق سرویس /search/"
+        subtitle="جست‌وجو در واحدها، قبوض، شارژهای تعریف‌شده، امکانات و تیکت‌های ساختمان"
         icon={Search}
       />
 
@@ -53,7 +53,7 @@ export default function SearchPage() {
       ) : (
         <>
           <div className="between wrap">
-            <p className="muted small">{resQ.loading ? 'در حال جست‌وجو در سرویس سرور...' : `${toPersianDigits(totalHits)} مورد مرتبط برای «${debouncedQ}» یافت شد`}</p>
+            <p className="muted small">{resQ.loading ? 'در حال جست‌وجو...' : `${toPersianDigits(totalHits)} مورد مرتبط برای «${debouncedQ}» یافت شد`}</p>
             {resQ.error && <Badge tone="red">خطا در دریافت نتایج — دوباره تلاش کنید</Badge>}
           </div>
 

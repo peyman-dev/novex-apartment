@@ -44,7 +44,7 @@ function NotificationsList() {
   return (
     <SectionCard
       title={`صندوق اعلان‌ها (${toPersianDigits(unreadCount)} خوانده‌نشده)`}
-      subtitle="سرویس‌های GET /notifications/ و POST /notifications/{id}/read/"
+
       icon={Bell}
       actions={<>
         <Button size="sm" variant="soft" onClick={() => setFilterUnread((x) => !x)}>{filterUnread ? 'نمایش همه' : 'فقط خوانده‌نشده‌ها'}</Button>
@@ -77,7 +77,7 @@ function NotificationsList() {
       <FormModal
         open={sendOpen} onClose={() => setSendOpen(false)}
         title="ارسال اعلان اختصاصی به واحدها"
-        description="سرویس رسمی POST /units/notifications/"
+
         operation="postunits_notifications"
         fields={[
           { name: 'title', label: 'عنوان اعلان', required: true, full: true },
@@ -93,7 +93,7 @@ function NotificationsList() {
 function ManagerNotificationsList() {
   const q = useList('getmanager_notifications', { params: { page: 1, page_size: 50 } });
   return (
-    <SectionCard title="اعلان‌های مخصوص مدیر ساختمان" subtitle="سرویس GET /manager/notifications/">
+    <SectionCard title="اعلان‌های مخصوص مدیر ساختمان" >
       <DataTable
         loading={q.loading}
         rows={q.items}
@@ -141,7 +141,7 @@ function PreferencesPanel() {
   return (
     <SectionCard
       title="ترجیحات اعلان برای ۷ رویداد کلیدی"
-      subtitle="سرویس GET و PUT /notifications/preferences/ — هر رویداد را به‌طور مستقل برای پیام داخل سامانه یا پیامک تنظیم کنید."
+      subtitle="هر رویداد را به‌طور مستقل برای پیام داخل سامانه یا پیامک تنظیم کنید."
       icon={SlidersHorizontal}
     >
       {q.loading ? <p className="muted small">در حال دریافت تنظیمات...</p> : (
@@ -149,7 +149,7 @@ function PreferencesPanel() {
           <div className="row justify-between muted small fw-700" style={{ padding: '0 4px' }}>
             <span>رویداد</span>
             <div className="row gap-24">
-              <span className="row gap-4"><Smartphone size={14} /> پیامک (SMS)</span>
+              <span className="row gap-4"><Smartphone size={14} /> پیامک</span>
               <span className="row gap-4"><Globe size={14} /> داخل سامانه</span>
             </div>
           </div>

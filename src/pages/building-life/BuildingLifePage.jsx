@@ -6,7 +6,7 @@ import { Modal } from '../../design-system/overlays.jsx';
 import { useList } from '../../contexts/DataContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, dateCell, moneyCell } from '../../components/common.jsx';
-import { toPersianDigits, formatDate } from '../../utils/format.js';
+import { toPersianDigits, formatDate, displayPhone } from '../../utils/format.js';
 import { METER_TYPE_OPTS, SHIFT_OPTS, valueLabel } from '../../utils/options.js';
 import { statusLabel } from '../../utils/labels.js';
 
@@ -30,7 +30,7 @@ export default function BuildingLifePage() {
 
       {tab === 'visitors' && (
         <CrudSection
-          title="ثبت تردد مهمان‌ها و مراجعه‌کنندگان" subtitle="سرویس GET/POST /visitors/ و PUT /visitors/{id}/ — ثبت خروج مهمان با تغییر وضعیت به «خارج شده»."
+          title="ثبت تردد مهمان‌ها و مراجعه‌کنندگان" subtitle="ثبت خروج مهمان با تغییر وضعیت به «خارج شده»."
           listOp="getvisitors" params={{ page: 1, limit: 100 }}
           createOp="postvisitors" createLabel="ثبت ورود مهمان جدید"
           createFields={visitorFields}
@@ -50,7 +50,7 @@ export default function BuildingLifePage() {
 
       {tab === 'packages' && (
         <CrudSection
-          title="بسته‌ها و مرسولات ساکنین" subtitle="سرویس /packages/ — دریافت مرسوله در لابی و ثبت تحویل به ساکن (این بخش در OpenAPI فقط عملیات POST و PUT دارد)."
+          title="بسته‌ها و مرسولات ساکنین" subtitle="دریافت مرسوله در لابی و ثبت تحویل به ساکن"
           listOp="getpackages" params={{ page: 1, limit: 100 }}
           createOp="postpackages" createLabel="ثبت مرسوله دریافت‌شده"
           createFields={packageFields}
@@ -72,30 +72,30 @@ export default function BuildingLifePage() {
 
       {tab === 'handovers' && (
         <CrudSection
-          title="تحویل، اسکان و اخلاء واحدها" subtitle="سرویس /handovers/ — ثبت تاریخ ورود ساکن جدید یا تخلیه واحد همراه چک‌لیست تحویل."
+          title="تحویل، اسکان و اخلاء واحدها" subtitle="ثبت تاریخ ورود ساکن جدید یا تخلیه واحد همراه چک‌لیست تحویل."
           listOp="gethandovers" params={{ page: 1, limit: 100 }}
           createOp="posthandovers" createLabel="ثبت تحویل / اخلاء"
           createFields={[
             { name: 'unit_id', type: 'entity', entity: 'units', label: 'واحد مسکونی', required: true, full: true },
-            { name: 'kind', type: 'select', label: 'نوع رویداد', options: [{ value: 'move_in', label: 'ورود و اسکان (move_in)' }, { value: 'move_out', label: 'تخلیه و خروج (move_out)' }], defaultValue: 'move_in' },
+            { name: 'kind', type: 'select', label: 'نوع رویداد', options: [{ value: 'move_in', label: 'ورود و اسکان' }, { value: 'move_out', label: 'تخلیه و خروج' }], defaultValue: 'move_in' },
             { name: 'resident_name', label: 'نام ساکن / متقاضی', required: true },
             { name: 'happened_on', type: 'date', label: 'تاریخ تحویل', required: true },
             { name: 'status', type: 'select', label: 'وضعیت', options: [{ value: 'done', label: 'انجام شده' }, { value: 'scheduled', label: 'برنامه‌ریزی شده' }] },
-            { name: 'checklist', type: 'tags', label: 'چک‌لیست اقلام و مدارک تحویلی', suggestions: ['کارت آپارتمان', 'کلید لابی', 'ریموت پارکینگ', 'تست کنتور آب', 'تست آسانسور'], full: true },
+            { name: 'checklist', type: 'tags', label: 'چک‌لیست اقلام و مدارک تحویلی', suggestions: ['کارت آپارتمان', 'کلید لابی', 'ریموت پارکینگ', 'قرائت کنتور آب', 'بازبینی آسانسور'], full: true },
             { name: 'note', label: 'یادداشت', full: true },
           ]}
           columns={[
             { key: 'kind', label: 'نوع', render: (h) => <Badge tone={h.kind === 'move_out' ? 'amber' : 'mint'}>{h.kind === 'move_out' ? 'خروج / تخلیه' : 'ورود / اسکان'}</Badge> },
             { key: 'resident_name', label: 'ساکن' }, { key: 'unit_title', label: 'واحد' },
             { key: 'happened_on', label: 'تاریخ', render: (h) => dateCell(h.happened_on) },
-            { key: 'status', label: 'وضعیت', render: (h) => <StatusBadge status={h.status} label={h.status === 'done' ? 'تکمیل شده' : h.status} /> },
+            { key: 'status', label: 'وضعیت', render: (h) => <StatusBadge status={h.status} label={statusLabel(h.status)} /> },
           ]}
         />
       )}
 
       {tab === 'staff' && (
         <CrudSection
-          title="پرسنل و کادر خدمات ساختمان" subtitle="سرویس کامل CRUD /staff/ — سرایدار، نگهبان، تاسیسات‌چی و پرسنل شیفتی"
+          title="پرسنل و کادر خدمات ساختمان" subtitle="سرایدار، نگهبان، تاسیسات‌چی و پرسنل شیفتی ساختمان"
           listOp="getstaff" params={{ page: 1, limit: 100 }}
           createOp="poststaff" createLabel="افزودن عضو کادر" createFields={staffFields}
           editOp="putstaff_id" editFields={staffFields}
@@ -103,8 +103,8 @@ export default function BuildingLifePage() {
           statusOptions={[{ value: 'active', label: 'فعال' }, { value: 'on_leave', label: 'مرخصی' }]}
           columns={[
             { key: 'full_name', label: 'نام و نام خانوادگی', render: (s) => <span className="fw-700">{s.full_name}</span> },
-            { key: 'role', label: 'سمت', render: (s) => <Badge tone="blue">{s.role || 'خدمات'}</Badge> },
-            { key: 'phone', label: 'شماره تماس', render: (s) => <span className="ltr">{s.phone || '—'}</span> },
+            { key: 'role', label: 'سمت', render: (s) => <Badge tone="blue">{s.role ? valueLabel(s.role) : 'خدمات'}</Badge> },
+            { key: 'phone', label: 'شماره تماس', render: (s) => <span className="ltr">{displayPhone(s.phone) || '—'}</span> },
             { key: 'shift', label: 'شیفت کاری', render: (s) => valueLabel(s.shift) },
             { key: 'status', label: 'وضعیت', render: (s) => <Badge tone={s.status !== 'inactive' && s.status !== 'on_leave' ? 'mint' : 'amber'}>{s.status === 'on_leave' ? 'مرخصی' : 'در خدمت'}</Badge> },
           ]}
@@ -113,7 +113,7 @@ export default function BuildingLifePage() {
 
       {tab === 'documents' && (
         <CrudSection
-          title="بانک اسناد، پروانه‌ها و مدارک ساختمان" subtitle="سرویس GET/POST/DELETE /documents/ — حذف در این بخش از نوع حذف کامل (Hard Delete) است."
+          title="بانک اسناد، پروانه‌ها و مدارک ساختمان" subtitle="با حذف سند، اطلاعات آن از فهرست این بخش حذف می‌شود."
           listOp="getdocuments" params={{ page: 1, limit: 100 }}
           createOp="postdocuments" createLabel="ثبت سند جدید"
           createFields={[
@@ -181,7 +181,7 @@ function MetersTab() {
   return (
     <>
       <CrudSection
-        title="کنتورهای آب، برق و گاز واحدها" subtitle="سرویس GET/POST /meters/ و ثبت شماره کنتور در /meters/{id}/readings/"
+        title="کنتورهای آب، برق و گاز واحدها"
         listOp="getmeters" params={{ page: 1, limit: 100 }}
         createOp="postmeters" createLabel="تعریف کنتور جدید"
         createFields={[
@@ -226,10 +226,10 @@ function MeterReadings({ meter }) {
       />
       <FormModal
         open={addOpen} onClose={() => setAddOpen(false)} title="ثبت عدد کنتور"
-        description="سرویس POST /meters/{id}/readings/"
+
         operation="postmeters_id_readings" pathParams={{ id: meter.id }}
         fields={[
-          { name: 'value', label: 'عدد کنتور (رشته عددی)', required: true, ltr: true, placeholder: 'مثلاً 4820' },
+          { name: 'value', label: 'عدد کنتور', required: true, ltr: true, placeholder: 'مثلاً 4820' },
           { name: 'read_on', type: 'date', label: 'تاریخ قرائت' },
           { name: 'note', label: 'یادداشت قرائت', full: true },
         ]}

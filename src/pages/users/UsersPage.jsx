@@ -8,6 +8,8 @@ import { useToast } from '../../design-system/toast.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
+import { roleLabel } from '../../utils/labels.js';
+import { personName, displayPhone } from '../../utils/format.js';
 
 export default function UsersPage() {
   const [tab, setTab] = useState('assign');
@@ -20,7 +22,7 @@ export default function UsersPage() {
       />
       <Tabs value={tab} onChange={setTab} items={[
         { id: 'assign', label: 'نقش‌های کاربران', icon: Users },
-        { id: 'roles', label: 'تعریف نقش‌ها (/roles/)', icon: Shield },
+        { id: 'roles', label: 'تعریف نقش‌ها', icon: Shield },
       ]} />
       {tab === 'assign' && <UserRoleAssignment />}
       {tab === 'roles' && <RolesCrud />}
@@ -31,16 +33,16 @@ export default function UsersPage() {
 function RolesCrud() {
   return (
     <CrudSection
-      title="نقش‌های تعریف‌شده در سیستم" subtitle="سرویس GET و POST /roles/"
+      title="نقش‌های تعریف‌شده در سیستم"
       icon={Shield}
       listOp="getroles"
       createOp="postroles" createLabel="تعریف نقش جدید"
       createFields={[
-        { name: 'name', label: 'نام یکتای نقش (انگلیسی یا فارسی)', required: true, ltr: true, placeholder: 'مثلاً accountant یا حسابدار' },
+        { name: 'name', label: 'نام نقش', required: true, ltr: true, placeholder: 'مثلاً حسابدار' },
         { name: 'description', label: 'شرح دسترسی‌های نقش', type: 'textarea', rows: 2, full: true },
       ]}
       columns={[
-        { key: 'name', label: 'نام نقش', render: (r) => <Badge tone="purple">{r.name}</Badge> },
+        { key: 'name', label: 'نام نقش', render: (r) => <Badge tone="purple">{roleLabel(r.name)}</Badge> },
         { key: 'description', label: 'توضیحات', render: (r) => r.description || 'نقش استاندارد پلتفرم' },
       ]}
     />
@@ -56,7 +58,7 @@ function UserRoleAssignment() {
     <div className="stack-lg">
       <Alert tone="info">فهرست زیر از کاربران فعال قابل دسترس در سامانه تهیه شده است. برای مشاهده یا افزودن نقش یک کاربر روی دکمه «مدیریت نقش» کلیک کنید.</Alert>
       <SectionCard
-        title="فهرست کاربران حسابداری‌شده در ساختمان" subtitle="تخصیص نقش‌های دلخواه از طریق سرویس GET و POST /users/{uid}/roles/"
+        title="فهرست کاربران حسابداری‌شده در ساختمان" subtitle="تخصیص نقش‌های دلخواه به هر کاربر"
         icon={Users}
         actions={<Button variant="dark" icon={ArrowLeftRight} onClick={() => setTransferOpen(true)}>انتقال مدیریت به کاربر دیگر</Button>}
       >
@@ -64,10 +66,10 @@ function UserRoleAssignment() {
           {membersQ.items.map((m) => (
             <div className="card card-padded row between wrap" key={m.id}>
               <div className="row gap-10">
-                <Avatar name={m.name || `${m.first_name} ${m.last_name}`} />
+                <Avatar name={personName(m, 'کاربر')} />
                 <div>
-                  <div className="fw-800">{m.name || m.full_name}</div>
-                  <div className="muted small ltr">{m.phone_number}</div>
+                  <div className="fw-800">{personName(m, 'کاربر')}</div>
+                  <div className="muted small ltr">{displayPhone(m.phone_number) || '—'}</div>
                 </div>
               </div>
               <Button size="sm" variant="soft" icon={Shield} onClick={() => setSelectedUser(m)}>نقش‌ها</Button>
@@ -76,14 +78,14 @@ function UserRoleAssignment() {
         </div>
       </SectionCard>
 
-      <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title={`مدیریت نقش‌های ${selectedUser?.name || ''}`} description="سرویس GET /users/{uid}/roles/ و POST /users/{uid}/roles/ (path param: uid)">
+      <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title={`مدیریت نقش‌های ${selectedUser ? personName(selectedUser, 'کاربر') : ''}`} >
         {selectedUser && <UserRolesBox uid={selectedUser.id} />}
       </Modal>
 
       <FormModal
         open={transferOpen} onClose={() => setTransferOpen(false)}
         title="انتقال مدیریت ساختمان" size="sm"
-        description="سرویس رسمی POST /manager/transfer/ — ثبت درخواست انتقال مدیریت به مدیر جدید"
+        description="ثبت درخواست انتقال مدیریت به مدیر جدید"
         operation="postmanager_transfer"
         fields={[
           { name: 'phone_number', type: 'phone', label: 'شماره همراه مدیر جدید', required: true, full: true },
@@ -103,7 +105,7 @@ function UserRolesBox({ uid }) {
       <div>
         <h4 className="fw-700 fs-13 mb-8">نقش‌های فعلی کاربر</h4>
         <div className="row wrap gap-6">
-          {(rolesQ.data || []).map((r) => <Badge key={r.id} tone="mint">{r.name}</Badge>)}
+          {(rolesQ.data || []).map((r) => <Badge key={r.id} tone="mint">{roleLabel(r.name)}</Badge>)}
           {!(rolesQ.data || []).length && <span className="muted small">هنوز نقش اضافه‌ای به این کاربر تخصیص داده نشده است.</span>}
         </div>
       </div>

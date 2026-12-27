@@ -6,10 +6,15 @@ import { useData } from '../../contexts/DataContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { ActionButton, moneyCell, dateCell } from '../../components/common.jsx';
 import { CREDENTIAL_TYPE_OPTS, POINT_TYPE_OPTS, valueLabel } from '../../utils/options.js';
+import { useEntityOptions } from '../../components/EntitySelect.jsx';
 
 export default function AccessPage() {
   const [tab, setTab] = useState('points');
   const data = useData();
+  const points = useEntityOptions('accessPoints');
+  const units = useEntityOptions('units');
+  const pointLabel = (id) => points.options.find((option) => option.value === String(id))?.label || 'نقطه تردد';
+  const unitLabel = (id) => units.options.find((option) => option.value === String(id))?.label || 'واحد';
 
   return (
     <div className="stack-lg">
@@ -35,7 +40,7 @@ export default function AccessPage() {
 
       {tab === 'points' && (
         <CrudSection
-          title="نقاط تردد مجتمع" subtitle="درب اصلی، درب پارکینگ، ورودی لابی — سرویس /access/points/"
+          title="نقاط تردد مجتمع" subtitle="درب اصلی، درب پارکینگ و ورودی لابی"
           listOp="getaccess_points" params={{ page: 1, limit: 100 }}
           createOp="postaccess_points" createLabel="ثبت نقطه تردد جدید" createFields={pointFields}
           editOp="putaccess_points_id" editFields={pointFields}
@@ -51,7 +56,7 @@ export default function AccessPage() {
 
       {tab === 'credentials' && (
         <CrudSection
-          title="اعتبارنامه‌ها و کارت‌های تردد" subtitle="صدور و تغییر وضعیت کارت تردد (PUT — حذف در OpenAPI تعریف نشده است)"
+          title="اعتبارنامه‌ها و کارت‌های تردد" subtitle="صدور کارت تردد و تغییر وضعیت آن"
           listOp="getaccess_credentials" params={{ page: 1, limit: 100 }}
           createOp="postaccess_credentials" createLabel="صدور کارت / اعتبارنامه جدید" createFields={credentialFields}
           editOp="putaccess_credentials_id" editFields={credentialEditFields}
@@ -61,7 +66,7 @@ export default function AccessPage() {
           columns={[
             { key: 'identifier', label: 'شناسه کارت / رمز', render: (c) => <span className="fw-800 ltr">{c.identifier}</span> },
             { key: 'credential_type', label: 'نوع اعتبار', render: (c) => <Badge tone="purple">{valueLabel(c.credential_type)}</Badge> },
-            { key: 'access_point_id', label: 'نقطه تردد', render: (c) => `نقطه ${(c.access_point_id || '').slice(0, 8)}` },
+            { key: 'access_point_id', label: 'نقطه تردد', render: (c) => pointLabel(c.access_point_id) },
             { key: 'ends_at', label: 'تاریخ انقضا', render: (c) => dateCell(c.ends_at) },
             { key: 'is_active', label: 'وضعیت', render: (c) => <Badge tone={c.is_active !== false ? 'mint' : 'red'}>{c.is_active !== false ? 'فعال' : 'مسدود'}</Badge> },
           ]}
@@ -70,14 +75,14 @@ export default function AccessPage() {
 
       {tab === 'locks' && (
         <CrudSection
-          title="وضعیت قفل‌های واحدها" subtitle="کنترل دسترسی ورودی واحدها به دلایل امنیتی یا بدهی شارژ (سرویس /access/locks/ — فقط ایجاد/ثبت حالت)"
+          title="وضعیت قفل‌های واحدها" subtitle="قفل‌کردن ورودی واحدها به دلایل امنیتی یا بدهی شارژ"
           listOp="getaccess_locks" params={{ page: 1, limit: 100 }}
           createOp="postaccess_locks" createLabel="ثبت دستور قفل / بازقفل"
           createFields={[
             { name: 'unit_id', type: 'entity', entity: 'units', label: 'واحد', required: true, full: true },
             { name: 'is_locked', type: 'switch', label: 'قفل واحد فعال شود', defaultValue: true },
             { name: 'status', type: 'select', label: 'وضعیت قفل', options: [{ value: 'locked', label: 'قفل‌شده' }, { value: 'unlocked', label: 'باز (آزاد)' }], defaultValue: 'locked' },
-            { name: 'lock_on_debt', type: 'select', label: 'قفل به دلیل بدهی؟', options: [{ value: 'true', label: 'بله (true)' }, { value: 'false', label: 'خیر (false)' }], defaultValue: 'false' },
+            { name: 'lock_on_debt', type: 'select', label: 'قفل به دلیل بدهی؟', options: [{ value: 'true', label: 'بله' }, { value: 'false', label: 'خیر' }], defaultValue: 'false' },
             { name: 'reason', label: 'دلیل تغییر وضعیت قفل', full: true },
           ]}
           editOp="postaccess_locks" editLabel="ثبت فرمان جدید برای واحد" editFields={[
@@ -89,7 +94,7 @@ export default function AccessPage() {
           editInitialValues={(r) => ({ unit_id: r.unit_id, is_locked: !r.is_locked, status: r.is_locked ? 'unlocked' : 'locked', reason: 'تغییر دستی وضعیت قفل' })}
           deleteOp={null}
           columns={[
-            { key: 'unit_id', label: 'واحد', render: (l) => <span className="fw-700 ltr small">{String(l.unit_id || '').slice(0, 14)}...</span> },
+            { key: 'unit_id', label: 'واحد', render: (l) => <span className="fw-700">{unitLabel(l.unit_id)}</span> },
             { key: 'status', label: 'وضعیت', render: (l) => <Badge tone={l.is_locked || l.status === 'locked' ? 'red' : 'mint'}>{l.is_locked || l.status === 'locked' ? 'قفل‌شده' : 'باز / آزاد'}</Badge> },
             { key: 'reason', label: 'علت', render: (l) => l.reason || '—' },
           ]}
@@ -98,7 +103,7 @@ export default function AccessPage() {
 
       {tab === 'events' && (
         <CrudSection
-          title="سوابق رویدادهای ورود و خروج" subtitle="دریافت و ثبت رویداد تردد (سرویس /access/events/)"
+          title="سوابق رویدادهای ورود و خروج" subtitle="دریافت و ثبت رویدادهای ورود و خروج واحدها"
           listOp="getaccess_events" params={{ page: 1, limit: 100 }}
           createOp="postaccess_events" createLabel="ثبت رویداد دستی تردد"
           createFields={[
@@ -109,7 +114,7 @@ export default function AccessPage() {
           ]}
           columns={[
             { key: 'event_type', label: 'نوع تردد', render: (e) => <Badge tone={e.event_type === 'entry' ? 'mint' : e.event_type === 'exit' ? 'blue' : 'red'}>{valueLabel(e.event_type)}</Badge> },
-            { key: 'access_point_id', label: 'نقطه تردد', render: (e) => String(e.access_point_id || '').slice(0, 8) },
+            { key: 'access_point_id', label: 'نقطه تردد', render: (e) => pointLabel(e.access_point_id) },
             { key: 'note', label: 'شرح رویداد', render: (e) => e.note || 'تردد عادی' },
             { key: 'created_at', label: 'زمان رویداد', render: (e) => dateCell(e.created_at, true) },
           ]}

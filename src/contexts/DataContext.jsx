@@ -42,7 +42,7 @@ export function DataProvider({ children }) {
 
   const mutate = useCallback(async (opId, args = {}, options = {}) => {
     const op = operationMap[opId];
-    if (!op) throw new Error(`عملیات ${opId} در قرارداد وجود ندارد.`);
+    if (!op) throw new Error('عملیات درخواستی در دسترس نیست.');
     const normalized = {
       ...args,
       pathParams: args.pathParams || args.path || {},

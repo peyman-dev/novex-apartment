@@ -26,13 +26,13 @@ export default function ChargePoliciesPage() {
         { id: 'preview', label: 'پیش‌نمایش سیاست‌ها', icon: Zap },
         { id: 'direct-debits', label: 'برداشت مستقیم بانکی', icon: Repeat },
         { id: 'prepayments', label: 'پیش‌پرداخت‌ها', icon: Banknote },
-        { id: 'dispatches', label: 'یادآوری صورتحساب (SMS/In-App)', icon: BellRing },
+        { id: 'dispatches', label: 'یادآوری صورتحساب', icon: BellRing },
       ]} />
 
       {tab === 'policy' && <PolicyTab />}
       {tab === 'overrides' && (
         <CrudSection
-          title="استثناهای سیاست پرداخت واحدها" subtitle="سرویس GET /charge-policies/overrides/ — ثبت و حذف استثنا برای واحدهای خاص"
+          title="استثناهای سیاست پرداخت واحدها" subtitle="ثبت و حذف استثنا برای واحدهای خاص"
           listOp="getcharge_policies_overrides" params={{ page: 1, limit: 100 }}
           createOp="postcharge_policies_overrides" createLabel="افزودن استثناء واحد"
           createFields={overrideFields}
@@ -47,7 +47,7 @@ export default function ChargePoliciesPage() {
       )}
       {tab === 'preview' && (
         <CrudSection
-          title="پیش‌نمایش اعمال سیاست‌ها روی واحدها" subtitle="سرویس GET /charge-policies/preview/"
+          title="پیش‌نمایش اعمال سیاست‌ها روی واحدها"
           listOp="getcharge_policies_preview" params={{ page: 1, limit: 100 }}
           columns={[
             { key: 'unit_title', label: 'واحد' }, { key: 'charge_type', label: 'نوع شارژ' },
@@ -82,7 +82,7 @@ function PolicyTab() {
   return (
     <SectionCard
       title="سیاست کلی پرداخت شارژ ساختمان"
-      subtitle="دریافت از GET /charge-policies/ و به‌روزرسانی با PUT /charge-policies/ (بدون شناسه در مسیر)"
+
       icon={ShieldCheck}
       actions={<Button variant="primary" onClick={() => setEditOpen(true)}>ویرایش سیاست کلی</Button>}
     >
@@ -113,13 +113,13 @@ function DirectDebitsTab() {
   return (
     <>
       <CrudSection
-        title="مجوزهای برداشت مستقیم (SADAD)" subtitle="سرویس GET /direct-debits/ — ایجاد، تغییر وضعیت مجوز و ثبت تلاش وصول قبض"
+        title="مجوزهای برداشت مستقیم بانکی" subtitle="ایجاد، تغییر وضعیت مجوز و ثبت تلاش وصول قبض"
         listOp="getdirect_debits" params={{ page: 1, limit: 100 }}
         createOp="postdirect_debits" createLabel="ثبت مجوز برداشت مستقیم"
         createFields={[
           { name: 'unit', type: 'entity', entity: 'units', label: 'واحد مالک مجوز', required: true },
           { name: 'amount', type: 'money', label: 'سقف مبلغ برداشت (ریال)', required: true },
-          { name: 'iban', label: 'شماره شبا حساب برداشت (IR...)', ltr: true, required: true },
+          { name: 'iban', label: 'شماره شبا حساب برداشت', ltr: true, required: true },
           { name: 'bank_name', label: 'نام بانک' },
           { name: 'account_holder', label: 'صاحب حساب' },
           { name: 'charge_type', type: 'select', label: 'نوع شارژ قابل برداشت', options: CHARGE_TYPE_OPTS },
@@ -127,7 +127,7 @@ function DirectDebitsTab() {
           { name: 'starts_on', type: 'date', label: 'تاریخ شروع' },
           { name: 'ends_on', type: 'date', label: 'تاریخ پایان' },
         ]}
-        editOp="putdirect_debits_id" editLabel="تغییر وضعیت مجوز (PUT)"
+        editOp="putdirect_debits_id" editLabel="تغییر وضعیت مجوز"
         editFields={[
           { name: 'status', type: 'select', label: 'وضعیت مجوز', options: [{ value: 'active', label: 'فعال' }, { value: 'suspended', label: 'توقف موقت' }, { value: 'revoked', label: 'لغو و باطل' }] },
           { name: 'amount', type: 'money', label: 'سقف مبلغ مجاز' },
@@ -144,7 +144,7 @@ function DirectDebitsTab() {
       <FormModal
         open={Boolean(chargeRow)} onClose={() => setChargeRow(null)}
         title="ثبت تلاش برداشت مستقیم (سند وصول)"
-        description="سرویس POST /direct-debits/{id}/charges/"
+
         operation="postdirect_debits_id_charges" pathParams={{ id: chargeRow?.id }}
         initialValues={{ amount: chargeRow?.amount, charge_type: chargeRow?.charge_type || 'monthly' }}
         fields={[
@@ -160,7 +160,7 @@ function DirectDebitsTab() {
 function PrepaymentsTab() {
   return (
     <CrudSection
-      title="پیش‌پرداخت‌های واحدها" subtitle="سرویس GET/POST /prepayments/ (طبق OpenAPI این endpoint متد ویرایش یا حذف ندارد)"
+      title="پیش‌پرداخت‌های واحدها"
       listOp="getprepayments" params={{ page: 1, limit: 100 }}
       createOp="postprepayments" createLabel="ثبت پیش‌پرداخت واحد"
       createFields={[
@@ -184,7 +184,7 @@ function PrepaymentsTab() {
 function DispatchesTab() {
   return (
     <CrudSection
-      title="ارسال یادآوری صورتحساب به ساکنین" subtitle="سرویس GET/POST /invoice-dispatches/ — اطلاع‌رسانی پیامکی یا داخل اپلیکیشن برای قبوض"
+      title="ارسال یادآوری صورتحساب به ساکنین" subtitle="اطلاع‌رسانی پیامکی یا داخل اپلیکیشن برای قبوض"
       listOp="getinvoice_dispatches" params={{ page: 1, limit: 100 }}
       createOp="postinvoice_dispatches" createLabel="ارسال یادآوری قبض جدید"
       createFields={[

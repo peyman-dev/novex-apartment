@@ -10,12 +10,12 @@ import { SectionCard, StatCard, Button, Badge, StatusBadge, ProgressBar, Skeleto
 import { DataTable, Tabs } from '../../design-system/data.jsx';
 import { BuildingArt } from '../../assets/BuildingArt.jsx';
 import { BarsChart, DonutChart, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS } from '../../utils/format.js';
+import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS, displayPhone } from '../../utils/format.js';
 import { roleLabel, statusLabel } from '../../utils/labels.js';
 import { valueLabel } from '../../utils/options.js';
 
 export default function DashboardPage() {
-  const { effectiveRole, activeContext, user, contexts, switchContext } = useAuth();
+  const { effectiveRole, activeContext, user, contexts } = useAuth();
   if (effectiveRole === 'resident') return <ResidentDashboard />;
   if (effectiveRole === 'owner') return <OwnerDashboard />;
   return <ManagerDashboard isPlatform={effectiveRole === 'super_admin'} />;
@@ -74,7 +74,7 @@ function ManagerDashboard({ isPlatform }) {
         <div className="grid-4 gap-16">
           <StatCard icon={ShieldCheck} label="کاربران کل پلتفرم" value={formatNumber(adminQ.data?.total_users)} meta={`${toPersianDigits(adminQ.data?.active_users || 0)} کاربر فعال`} tone="blue" onClick={() => navigate('/admin')} />
           <StatCard icon={Building2} label="ساختمان‌های ثبت‌شده" value={formatNumber(adminQ.data?.total_apartments)} meta={`${formatNumber(adminQ.data?.active_managers)} مدیر فعال`} tone="mint" onClick={() => navigate('/admin')} />
-          <StatCard icon={Users} label="مجموع واحدها در سامانه" value={formatNumber(adminQ.data?.total_units)} meta="دریافت‌شده از سرویس Admin" tone="purple" />
+          <StatCard icon={Users} label="مجموع واحدها در سامانه" value={formatNumber(adminQ.data?.total_units)} meta="از سراسر سامانه" tone="purple" />
           <StatCard icon={BarChart3} label="کاربران جدید این ماه" value={formatNumber(adminQ.data?.new_this_month)} meta="رشد پوشش ماه جاری" tone="amber" onClick={() => navigate('/admin')} />
         </div>
       )}
@@ -91,7 +91,7 @@ function ManagerDashboard({ isPlatform }) {
           title="نرخ اشغال و پایداری واحدها در ماه‌های اخیر"
           subtitle="گزارش فعالیت اشغال واحدها به تفکیک ماه شمسی — متناسب با داده‌های ساختمان فعال"
           icon={BarChart3}
-          actions={<Badge tone="blue">داده زنده از سرور</Badge>}
+          actions={<Badge tone="blue">اطلاعات به‌روز</Badge>}
         >
           {dashQ.loading && !dashQ.data ? <SkeletonCards count={1} height={240} /> : <BarsChart data={chartData} valueKey="value" valueName="نرخ اشغال" max={100} suffix="٪" height={275} />}
         </SectionCard>
@@ -114,7 +114,7 @@ function ManagerDashboard({ isPlatform }) {
       <div className="layout-1-1">
         <SectionCard
           title="آخرین فعالیت‌های ساختمان"
-          subtitle="همراهی با داده‌های سرویس مدیریتی و ساختمان"
+          subtitle="خلاصهٔ وضعیت ساختمان و مدیریت آن"
           icon={BellRing}
           actions={<Button variant="ghost" size="sm" icon={ArrowLeft} iconPosition="end" onClick={() => navigate('/notifications')}>همه اعلان‌ها</Button>}
         >
@@ -150,12 +150,6 @@ function ManagerDashboard({ isPlatform }) {
           />
         </SectionCard>
       </div>
-
-      {effectiveRole !== 'super_admin' && (
-        <Alert tone="info" action={<Button size="sm" variant="soft" onClick={async () => { await switchContext('super_admin'); navigate('/admin'); }}>ورود به حساب مدیر کل</Button>}>
-          برای بررسی مدیریت کل پلتفرم (ساختمان‌های سراسر کشور و مدیریت مدیران کل)، می‌توانید در محیط آزمایشی به حساب <b>مدیر کل سامانه</b> سوئیچ کنید.
-        </Alert>
-      )}
     </div>
   );
 }
@@ -197,7 +191,7 @@ function OwnerDashboard() {
       </div>
 
       <div className="layout-2-1">
-        <SectionCard title="صورتحساب‌های واحدهای من" subtitle="دریافت‌شده از سرویس مالک (/owner/bills و /owner/dashboard)" icon={ReceiptText} actions={<Button variant="soft" size="sm" onClick={() => navigate('/bills')}>همه قبوض</Button>}>
+        <SectionCard title="صورتحساب‌های واحدهای من" subtitle="قبوض صادرشده برای واحدهای شما" icon={ReceiptText} actions={<Button variant="soft" size="sm" onClick={() => navigate('/bills')}>همه قبوض</Button>}>
           <DataTable
             loading={billsQ.loading || dashQ.loading}
             rows={allBills.slice(0, 8)}
@@ -209,13 +203,13 @@ function OwnerDashboard() {
             ]}
           />
         </SectionCard>
-        <SectionCard title="بدهی به تفکیک واحد" subtitle="گزارش ساکنین و بدهی (/owner/reports/residents)" icon={BarChart3}>
+        <SectionCard title="بدهی به تفکیک واحد" subtitle="گزارش ساکنین و بدهی" icon={BarChart3}>
           {reportQ.items.length ? (
             <div className="stack">
               {reportQ.items.slice(0, 6).map((u) => (
                 <div key={u.id} className="p-12 card-flat" style={{ background: '#fafbff', borderRadius: 14, padding: 12 }}>
                   <div className="between"><strong className="fs-13">{u.unit_title || u.title}</strong><span className="primary-text fw-700">{formatMoney(u.debt || 0)}</span></div>
-                  <div className="muted small mt-4">{u.resident_name || 'بدون ساکن'} {u.owner_phone ? `• مالک: ${u.owner_phone}` : ''}</div>
+                  <div className="muted small mt-4">{u.resident_name || 'بدون ساکن'} {u.owner_phone ? `• مالک: ${displayPhone(u.owner_phone)}` : ''}</div>
                 </div>
               ))}
             </div>
@@ -292,7 +286,7 @@ function ResidentDashboard() {
             valueFormatter={(v) => formatMoney(v)}
           />
         </SectionCard>
-        <SectionCard title="آخرین قبض‌ها و اعلان‌ها" subtitle="سرویس داشبورد ساکن" icon={BellRing}>
+        <SectionCard title="آخرین قبض‌ها و اعلان‌ها" subtitle="آخرین رویدادهای حساب شما" icon={BellRing}>
           <div className="activity-list">
             {(dashQ.items.length ? dashQ.items : billsQ.items).slice(0, 4).map((b) => (
               <div className="activity-item" key={b.id} style={{ cursor: 'pointer' }} onClick={() => navigate('/bills')}>

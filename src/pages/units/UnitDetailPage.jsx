@@ -9,7 +9,7 @@ import { Tabs, DataTable } from '../../design-system/data.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { InfoFields, FormModal, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, toPersianDigits } from '../../utils/format.js';
+import { formatMoney, toPersianDigits, displayPhone } from '../../utils/format.js';
 import { statusLabel, roleLabel } from '../../utils/labels.js';
 import { ROLE_OPTS, UNIT_STATUS_OPTS, ACTIVE_STATUS_OPTS } from '../../utils/options.js';
 
@@ -83,8 +83,8 @@ export default function UnitDetailPage() {
             { key: 'floor', label: 'طبقه', value: u.floor !== undefined ? toPersianDigits(u.floor) : undefined },
             { key: 'area_sqm', label: 'متراژ (متر مربع)', value: u.area_sqm || u.area ? `${toPersianDigits(u.area_sqm || u.area)} متر` : undefined },
             { key: 'owner_name', label: 'نام مالک' },
-            { key: 'owner_phone', label: 'شماره مالک', value: u.owner_phone ? <span className="ltr">{u.owner_phone}</span> : undefined },
-            { key: 'resident_phone', label: 'شماره ساکن', value: u.resident_phone ? <span className="ltr">{u.resident_phone}</span> : undefined },
+            { key: 'owner_phone', label: 'شماره مالک', value: u.owner_phone ? <span className="ltr">{displayPhone(u.owner_phone)}</span> : undefined },
+            { key: 'resident_phone', label: 'شماره ساکن', value: u.resident_phone ? <span className="ltr">{displayPhone(u.resident_phone)}</span> : undefined },
             { key: 'is_active', label: 'واحد فعال', value: u.is_active !== false },
           ]} />
         </div>
@@ -103,7 +103,7 @@ export default function UnitDetailPage() {
 
       {tab === 'info' && (
         <div className="grid-2">
-          <SectionCard title="اطلاعات کامل واحد (/units/{unit_id}/)" actions={<Button size="sm" variant="soft" onClick={() => setEditUnitOpen(true)}>ویرایش</Button>}>
+          <SectionCard title="اطلاعات کامل واحد" actions={<Button size="sm" variant="soft" onClick={() => setEditUnitOpen(true)}>ویرایش</Button>}>
             {mainQ.loading && !u.id ? <p className="muted">در حال بارگذاری...</p> : mainQ.error ? <Alert tone="danger">{mainQ.error.message}</Alert> : <DetailGrid data={u} fields={[
               { key: 'title', label: 'عنوان واحد' }, { key: 'code', label: 'کد واحد' },
               { key: 'floor', label: 'طبقه', render: (d) => toPersianDigits(d.floor ?? 0) },
@@ -114,7 +114,7 @@ export default function UnitDetailPage() {
               { key: 'note', label: 'یادداشت', full: true, render: (d) => d.note || '—' },
             ]} />}
           </SectionCard>
-          <SectionCard title="مشخصات پروفایل فیزیکی (/unit-profiles/{unit_id}/)" actions={<>
+          <SectionCard title="مشخصات پروفایل فیزیکی" actions={<>
             <Button size="sm" variant="soft" onClick={() => setManagerEditOpen(true)}>ویرایش مدیریتی واحد</Button>
             <Button size="sm" variant="primary" onClick={() => setProfileOpen(true)}>ویرایش پروفایل</Button>
             {(effectiveRole === 'manager' || effectiveRole === 'super_admin') && <Button size="sm" variant="danger-soft" icon={Trash2} onClick={deleteUnit}>حذف</Button>}
@@ -129,7 +129,7 @@ export default function UnitDetailPage() {
       )}
 
       {tab === 'charges' && (
-        <SectionCard title="شارژها و صورتحساب‌های واحد" subtitle="سرویس GET /manager/units/{unit_id}/charges/">
+        <SectionCard title="شارژها و صورتحساب‌های واحد" >
           <DataTable
             loading={chargesQ.loading}
             rows={chargesQ.items}
@@ -147,7 +147,7 @@ export default function UnitDetailPage() {
       {tab === 'ledger' && (
         <SectionCard
           title="گردش حساب و دفتر واحد"
-          subtitle="شامل قبوض و اسناد دستی (GET/POST /units/{unit_id}/ledger/)"
+          subtitle="شامل قبوض و اسناد دستی"
           icon={Landmark}
           actions={<Button size="sm" variant="primary" icon={Plus} onClick={() => setLedgerOpen(true)}>ثبت سند دستی حساب</Button>}
         >
@@ -165,7 +165,7 @@ export default function UnitDetailPage() {
       )}
 
       {tab === 'tx' && (
-        <SectionCard title="تراکنش‌های مالی واحد" subtitle="سرویس GET /manager/units/{unit_id}/transactions/">
+        <SectionCard title="تراکنش‌های مالی واحد" >
           <DataTable
             loading={txQ.loading}
             rows={txQ.items}
@@ -183,7 +183,7 @@ export default function UnitDetailPage() {
       <FormModal
         open={editUnitOpen} onClose={() => setEditUnitOpen(false)}
         title={`ویرایش ${unitTitle} (اطلاعات واحد و ساکن)`}
-        description="سرویس رسمی PUT /units/{unit_id}/"
+
         operation="putunits_unit_id"
         pathParams={{ unit_id: unitId }}
         initialValues={{
@@ -206,7 +206,7 @@ export default function UnitDetailPage() {
       <FormModal
         open={managerEditOpen} onClose={() => setManagerEditOpen(false)}
         title="ویرایش مدیریتی واحد"
-        description="سرویس رسمی PUT /manager/units/{unit_id}/"
+
         operation="putmanager_units_unit_id"
         pathParams={{ unit_id: unitId }}
         initialValues={{ title: u.title || unitTitle, area: u.area_sqm || u.area, status: u.status || 'occupied' }}
@@ -222,7 +222,7 @@ export default function UnitDetailPage() {
       <FormModal
         open={inviteOpen} onClose={() => setInviteOpen(false)}
         title="دعوت ساکن یا مالک به واحد"
-        description="سرویس POST /manager/units/{unit_id}/invitations/ — ارسال پیامک دعوت یا ثبت مستقیم اطلاعات"
+        description="ارسال پیامک دعوت یا ثبت مستقیم اطلاعات"
         operation="postmanager_units_unit_id_invitations"
         pathParams={{ unit_id: unitId }}
         initialValues={{ role: 'resident', send_invitation: true, phone_number: '' }}
@@ -238,8 +238,8 @@ export default function UnitDetailPage() {
       {/* Unit profile PUT /unit-profiles/{unit_id}/ */}
       <FormModal
         open={profileOpen} onClose={() => setProfileOpen(false)}
-        title="مشخصات فیزیکی واحد (Unit Profile)"
-        description="سرویس PUT /unit-profiles/{unit_id}/"
+        title="مشخصات فیزیکی واحد"
+
         operation="putunit_profiles_unit_id"
         pathParams={{ unit_id: unitId }}
         initialValues={{ code: u.code || profileQ.data?.code || '', floor: profileQ.data?.floor ?? u.floor ?? 0, area_sqm: profileQ.data?.area_sqm || u.area_sqm || 100 }}
@@ -255,7 +255,7 @@ export default function UnitDetailPage() {
       <FormModal
         open={ledgerOpen} onClose={() => setLedgerOpen(false)}
         title="ثبت سند دستی در گردش حساب واحد"
-        description="سرویس POST /units/{unit_id}/ledger/"
+
         operation="postunits_unit_id_ledger"
         pathParams={{ unit_id: unitId }}
         fields={[

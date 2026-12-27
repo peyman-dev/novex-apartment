@@ -392,9 +392,15 @@ export function MultiSelect({ label, options = [], value = [], onChange, placeho
   );
 }
 
-export function TagsInput({ label, value = [], onChange, placeholder = 'مورد را بنویسید و Enter بزنید', hint, required, error, suggestions = [], className, max = 50 }) {
+export function TagsInput({ label, value = [], onChange, placeholder = 'مورد را بنویسید و کلید اینتر را بزنید', hint, required, error, suggestions = [], className, max = 50 }) {
   const [text, setText] = useState('');
   const items = Array.isArray(value) ? value : [];
+  const suggestionValue = (s) => (s && typeof s === 'object' ? s.value : s);
+  const suggestionLabel = (s) => (s && typeof s === 'object' ? s.label : s);
+  const labelForValue = (v) => {
+    const match = suggestions.find((s) => suggestionValue(s) === v);
+    return match ? suggestionLabel(match) : v;
+  };
   const addToken = (raw) => {
     const parts = String(raw).split(/[,،\n]/).map((s) => s.trim()).filter(Boolean);
     if (!parts.length) return;
@@ -408,15 +414,15 @@ export function TagsInput({ label, value = [], onChange, placeholder = 'مورد
     else if (e.key === 'Backspace' && !text && items.length) onChange?.(items.slice(0, -1));
   };
   return (
-    <FormField label={label} required={required} hint={hint || 'برای افزودن چند مورد، با ویرگول یا Enter از هم جدا کنید.'} error={error} className={className}>
+    <FormField label={label} required={required} hint={hint || 'برای افزودن چند مورد، با ویرگول یا کلید اینتر از هم جدا کنید.'} error={error} className={className}>
       <div className="tags-input-box">
         <div className="tags-chips">
-          {items.map((t) => <span className="tag-pill" key={t}>{t}<button type="button" aria-label={`حذف ${t}`} onClick={() => onChange?.(items.filter((x) => x !== t))}><X size={12} /></button></span>)}
+          {items.map((t) => <span className="tag-pill" key={t}>{labelForValue(t)}<button type="button" aria-label={`حذف ${labelForValue(t)}`} onClick={() => onChange?.(items.filter((x) => x !== t))}><X size={12} /></button></span>)}
           <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keyDown} onBlur={() => { if (text.trim()) addToken(text); }} placeholder={items.length ? '' : placeholder} />
         </div>
         {suggestions.length > 0 && (
           <div className="tag-suggestions">
-            {suggestions.filter((s) => !items.includes(s)).slice(0, 8).map((s) => <button type="button" key={s} onClick={() => onChange?.([...items, s])}><Plus size={11} /> {s}</button>)}
+            {suggestions.filter((s) => !items.includes(suggestionValue(s))).slice(0, 8).map((s) => <button type="button" key={suggestionValue(s)} onClick={() => onChange?.([...items, suggestionValue(s)])}><Plus size={11} /> {suggestionLabel(s)}</button>)}
           </div>
         )}
       </div>

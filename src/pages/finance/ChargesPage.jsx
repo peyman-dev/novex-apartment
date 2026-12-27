@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Landmark, Plus, PieChart, Settings2, Users, ReceiptText, Percent, Layers } from 'lucide-react';
-import { PageHeader, SectionCard, Button, Badge, StatusBadge, DetailGrid, Alert } from '../../design-system/primitives.jsx';
+import { PageHeader, SectionCard, Button, Badge, StatusBadge, DetailGrid } from '../../design-system/primitives.jsx';
 import { Modal, Drawer } from '../../design-system/overlays.jsx';
 import { Tabs, SegmentedControl } from '../../design-system/data.jsx';
 import { DataTable, FilterToolbar } from '../../design-system/data.jsx';
@@ -14,9 +14,9 @@ import { COEFFICIENT_OPTS } from '../../utils/options.js';
 
 const chargeBaseFields = [
   { name: 'title', label: 'عنوان شارژ', required: true, placeholder: 'مثلاً شارژ ماهانه آذر ماه' },
-  { name: 'total_amount', type: 'money', label: 'مبلغ کل شارژ (سرویس رشته متنی می‌پذیرد)', required: true },
+  { name: 'total_amount', type: 'money', label: 'مبلغ کل شارژ (ریال)', required: true },
   { name: 'coefficient_type', type: 'select', label: 'نوع ضریب تسهیم', options: COEFFICIENT_OPTS, defaultValue: 'area' },
-  { name: 'charge_coefficient', label: 'ضریب اختصاصی (عدد رشته‌ای)', ltr: true, placeholder: 'مثلاً 1.2' },
+  { name: 'charge_coefficient', label: 'ضریب اختصاصی', ltr: true, placeholder: 'مثلاً 1.2' },
   { name: 'due_date', type: 'date', label: 'مهلت پرداخت', required: true },
   { name: 'payment_deadline_days', label: 'تعداد روز مهلت پرداخت', placeholder: '20' },
   { name: 'include_all_units', type: 'switch', label: 'شامل تمام واحدها شود', defaultValue: true, full: true },
@@ -54,9 +54,9 @@ function ChargesList() {
   return (
     <>
       <CrudSection
-        title="دوره‌های شارژ ثبت‌شده" subtitle="سرویس‌های GET /charges/ و جست‌وجوی سروری GET /charges/search/ — با کلیک روی هر شارژ جزئیات، تسهیم، تنظیمات و قبض‌های واحدها نمایش داده می‌شود."
+        title="دوره‌های شارژ ثبت‌شده" subtitle="با کلیک روی هر شارژ جزئیات، تسهیم، تنظیمات و قبض‌های واحدها نمایش داده می‌شود."
         icon={Landmark}
-        listOp="getcharges" searchOp="getcharges_search" searchPlaceholder="جست‌وجو در شارژها با /charges/search/?q=..."
+        listOp="getcharges" searchOp="getcharges_search" searchPlaceholder="جست‌وجو در شارژها..."
         statusOptions={[]} statusFilterClear={false}
         createOp="postcharges" createLabel="تعریف شارژ جدید" createSize="lg"
         createFields={chargeBaseFields}
@@ -149,7 +149,6 @@ function ChargeDistributions({ chargeId }) {
   const q = useList('getcharges_id_distributions', { params: { id: chargeId } });
   return (
     <div className="stack">
-      <Alert tone="info">ویرایش ضریب هر ردیف از طریق <b>PUT /distributions/{'{id}'}</b> انجام می‌شود.</Alert>
       <DataTable
         loading={q.loading}
         rows={q.items}
@@ -162,7 +161,7 @@ function ChargeDistributions({ chargeId }) {
       />
       <FormModal
         open={Boolean(editDist)} onClose={() => setEditDist(null)}
-        title="ویرایش ردیف تسهیم (PUT /distributions/{id}/)"
+        title="ویرایش ردیف تسهیم"
         operation="putdistributions_id" pathParams={{ id: editDist?.id }}
         initialValues={{ charge_coefficient: String(editDist?.charge_coefficient || '1'), coefficient_type: editDist?.coefficient_type || 'area', is_active: editDist?.is_active !== false }}
         fields={[
@@ -212,20 +211,20 @@ function ChargeSettingsPanel({ chargeId }) {
     if (opId !== 'putcharges_id_settings') clean.charge = chargeId;
     await data.mutate(opId, { pathParams: opId === 'postcharges_settings' ? {} : { id: chargeId }, body: clean }, { invalidate: ['Charges', 'Finance settings'] });
   };
+  const hasExisting = Boolean(q.data && Object.keys(q.data).length);
   return (
     <div className="stack">
-      <Alert tone="info">این پنل سه متد HTTP تعریف‌شده در قرارداد را پوشش می‌دهد: <b>POST /charges/settings/</b> (ایجاد تنظیمات)، <b>PUT /charges/{'{id}'}/settings/</b> (جایگزینی کامل) و <b>PATCH /charges/{'{id}'}/settings/</b> (ویرایش جزئی). سه دکمه ثبت زیر هر کدام را جداگانه اجرا می‌کنند.</Alert>
       <FormModalInline
-        opLoading={busyOp}
+        saving={Boolean(busyOp)}
         fields={fieldsFor}
         initialValues={q.data || {}}
-        onRun={async (opId, vals) => { setBusyOp(opId); try { await submitWith(opId, vals); } finally { setBusyOp(''); } }}
+        onSave={async (vals) => { setBusyOp('save'); try { await submitWith(hasExisting ? 'putcharges_id_settings' : 'postcharges_settings', vals); } finally { setBusyOp(''); } }}
       />
     </div>
   );
 }
 
-function FormModalInline({ fields, initialValues, onRun, opLoading }) {
+function FormModalInline({ fields, initialValues, onSave, saving }) {
   // Render SmartForm in 'buttons' mode? SmartForm renders one submit button — use custom small form to expose 3 verbs clearly.
   const [vals, setVals] = React.useState(initialValues);
   React.useEffect(() => { setVals(initialValues); }, [initialValues]);
@@ -252,9 +251,7 @@ function FormModalInline({ fields, initialValues, onRun, opLoading }) {
         })}
       </div>
       <div className="row wrap gap-8">
-        <Button size="sm" variant="dark" loading={opLoading === 'postcharges_settings'} onClick={() => onRun('postcharges_settings', vals)}>ثبت با POST (/charges/settings/)</Button>
-        <Button size="sm" variant="primary" loading={opLoading === 'putcharges_id_settings'} onClick={() => onRun('putcharges_id_settings', vals)}>ثبت کامل با PUT</Button>
-        <Button size="sm" variant="soft" loading={opLoading === 'patchcharges_id_settings'} onClick={() => onRun('patchcharges_id_settings', vals)}>ذخیره جزئی با PATCH</Button>
+        <Button size="sm" variant="primary" loading={saving} onClick={() => onSave(vals)}>ذخیره تنظیمات</Button>
       </div>
     </div>
   );
@@ -266,7 +263,7 @@ function ChargePreviewTab() {
   const items = splitQ.data?.items || [];
   return (
     <div className="stack-lg">
-      <SectionCard title="پیش‌نمایش تسهیم شارژ بر اساس متراژ" subtitle="سرویس GET /charge-splits/preview/ — شناسایی سهم درصدی و ضریب هر واحد" icon={PieChart}>
+      <SectionCard title="پیش‌نمایش تسهیم شارژ بر اساس متراژ" subtitle="شناسایی سهم درصدی و ضریب هر واحد" icon={PieChart}>
         <DataTable
           loading={splitQ.loading}
           rows={items}
@@ -279,7 +276,7 @@ function ChargePreviewTab() {
           ]}
         />
       </SectionCard>
-      <SectionCard title="واحدها و دسته‌های مرتبط با شارژ (/charges/units/)" subtitle="فهرست واحدهای قابل تسهیم در ساختمان فعال">
+      <SectionCard title="واحدها و دسته‌های مرتبط با شارژ" subtitle="فهرست واحدهای قابل تسهیم در ساختمان فعال">
         {unitsQ.loading ? <p className="muted">در حال دریافت واحدها...</p> : (
           <div className="row wrap gap-8">
             {(unitsQ.data?.units || []).map((u) => <Badge key={u.id} tone="gray" dot>{u.title || u.code}</Badge>)}

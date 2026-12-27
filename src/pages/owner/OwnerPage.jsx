@@ -9,7 +9,7 @@ import { CrudSection } from '../../components/CrudSection.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { moneyCell, dateCell } from '../../components/common.jsx';
 import { statusLabel } from '../../utils/labels.js';
-import { toPersianDigits, formatMoney } from '../../utils/format.js';
+import { toPersianDigits, formatMoney, displayPhone } from '../../utils/format.js';
 
 const residentFields = (withUnit = true) => [
   ...(withUnit ? [{ name: 'unit_id', type: 'entity', entity: 'units', label: 'واحد ملک', required: true, full: true }] : []),
@@ -53,13 +53,13 @@ export default function OwnerPage() {
       <Tabs value={tab} onChange={setTab} items={[
         { id: 'residents', label: 'ساکنین من', icon: Users },
         { id: 'management', label: 'مدیریت واحدها و تغییر ساکن', icon: Building2 },
-        { id: 'bills', label: 'قبوض مالک (/owner/bills/)', icon: FileText, count: billsQ.count || undefined },
+        { id: 'bills', label: 'قبوض مالک', icon: FileText, count: billsQ.count || undefined },
         { id: 'reports', label: 'گزارش‌های مالک و ساکنین', icon: HandCoins },
       ]} />
 
       {tab === 'residents' && (
         <CrudSection
-          title="فهرست ساکنین واحدهای من" subtitle="دریافت از سرویس /owner/residents/"
+          title="فهرست ساکنین واحدهای من" subtitle="ساکنین ثبت‌شده در واحدهای شما"
           icon={Users}
           listOp="getowner_residents" params={{ page: 1, limit: 100 }}
           createOp="postowner_residents" createLabel="ثبت ساکن جدید"
@@ -68,7 +68,7 @@ export default function OwnerPage() {
           editInitialValues={(r) => ({ ...r, is_active: r.is_active !== false })}
           columns={[
             { key: 'resident_name', label: 'ساکن', render: (r) => <div className="row gap-10"><Avatar name={r.resident_name} size="sm" /><span className="fw-700">{r.resident_name || '—'}</span></div> },
-            { key: 'resident_phone', label: 'شماره همراه', render: (r) => <span className="ltr">{r.resident_phone || r.phone || '—'}</span> },
+            { key: 'resident_phone', label: 'شماره همراه', render: (r) => <span className="ltr">{displayPhone(r.resident_phone || r.phone) || '—'}</span> },
             { key: 'owner_name', label: 'مالک', render: (r) => r.owner_name || '—' },
             { key: 'contract_end_date', label: 'پایان قرارداد', render: (r) => dateCell(r.contract_end_date) },
             { key: 'is_active', label: 'وضعیت', render: (r) => <Badge tone={r.is_active !== false ? 'mint' : 'gray'}>{r.is_active !== false ? 'فعال' : 'غیرفعال'}</Badge> },
@@ -77,7 +77,7 @@ export default function OwnerPage() {
       )}
 
       {tab === 'management' && (
-        <SectionCard title="مدیریت واحدها (/owner/units/management/)" subtitle="مشاهده وضعیت واحد و تغییر مستقیم ساکن هر واحد از طریق PUT /owner/units/{unit_id}/resident/">
+        <SectionCard title="مدیریت واحدها" subtitle="مشاهده وضعیت واحدها و تغییر ساکن هر واحد">
           <DataTable
             loading={managementQ.loading}
             rows={managementQ.items.length ? managementQ.items : unitsQ.items}
@@ -95,7 +95,7 @@ export default function OwnerPage() {
 
       {tab === 'bills' && (
         <CrudSection
-          title="قبوض صادرشده برای واحدهای مالک" subtitle="سرویس GET /owner/bills/"
+          title="قبوض صادرشده برای واحدهای مالک"
           icon={FileText} listOp="getowner_bills" params={{ page: 1, limit: 100 }}
           statusOptions={[{ value: 'paid', label: 'پرداخت شده' }, { value: 'unpaid', label: 'پرداخت نشده' }]}
           columns={[
@@ -111,7 +111,7 @@ export default function OwnerPage() {
       {tab === 'reports' && (
         <div className="stack-lg">
           <CrudSection
-            title="گزارش مالی مالک (/owner/reports/owner/)" listOp="getowner_reports_owner" params={{ page: 1, limit: 100 }}
+            title="گزارش مالی مالک" listOp="getowner_reports_owner" params={{ page: 1, limit: 100 }}
             columns={[
               { key: 'unit_title', label: 'واحد' }, { key: 'title', label: 'عنوان صورتحساب' },
               { key: 'amount', label: 'مبلغ', render: (r) => moneyCell(r.amount) },
@@ -119,10 +119,10 @@ export default function OwnerPage() {
             ]}
           />
           <CrudSection
-            title="گزارش ساکنین واحدها (/owner/reports/residents/)" listOp="getowner_reports_residents" params={{ page: 1, limit: 100 }}
+            title="گزارش ساکنین واحدها" listOp="getowner_reports_residents" params={{ page: 1, limit: 100 }}
             columns={[
               { key: 'title', label: 'واحد', render: (u) => <span className="fw-700">{u.title || u.unit_title}</span> },
-              { key: 'resident_name', label: 'نام ساکن' }, { key: 'resident_phone', label: 'تلفن ساکن', render: (r) => <span className="ltr">{r.resident_phone || '—'}</span> },
+              { key: 'resident_name', label: 'نام ساکن' }, { key: 'resident_phone', label: 'تلفن ساکن', render: (r) => <span className="ltr">{displayPhone(r.resident_phone) || '—'}</span> },
               { key: 'owner_name', label: 'نام مالک' }, { key: 'debt', label: 'بدهی باز شارژ', render: (r) => moneyCell(r.debt || 0) },
             ]}
             toolbarExtra={<ExportButton filename="owner-residents-report.csv" rows={repResQ.items} columns={[{ key: 'title', label: 'واحد' }, { key: 'resident_name', label: 'ساکن' }, { key: 'debt', label: 'بدهی' }]} />}
@@ -130,7 +130,7 @@ export default function OwnerPage() {
         </div>
       )}
 
-      <Modal open={Boolean(unitDetail)} onClose={() => setUnitDetail(null)} title={unitDetail ? `تغییر ساکن واحد ${unitDetail.title}` : ''} description="دریافت جزئیات از GET /owner/units/management/{unit_id}/ و ثبت ساکن با PUT /owner/units/{unit_id}/resident/">
+      <Modal open={Boolean(unitDetail)} onClose={() => setUnitDetail(null)} title={unitDetail ? `تغییر ساکن واحد ${unitDetail.title}` : ''} description="ساکن جدید را انتخاب و تغییرات را ثبت کنید.">
         {unitDetail && <UnitResidentChange unit={unitDetail} onDone={() => setUnitDetail(null)} />}
       </Modal>
     </div>

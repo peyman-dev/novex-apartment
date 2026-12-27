@@ -13,7 +13,7 @@ import { SearchInput } from '../../design-system/form.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
-import { formatDateTime, toPersianDigits } from '../../utils/format.js';
+import { formatDateTime, toPersianDigits, personName, itemTitle, displayPhone } from '../../utils/format.js';
 
 export default function MessengerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -182,8 +182,8 @@ export default function MessengerPage() {
         subtitle="گفتگوی خصوصی و گروهی ساختمان در یک فضای امن و یکپارچه"
         icon={MessageCircle}
         actions={<>
-          <Badge tone={wsRoomState === 'open' || wsRoomState === 'mock' ? 'mint' : wsRoomState === 'connecting' ? 'amber' : 'gray'} dot>
-            {wsRoomState === 'mock' ? 'کانال لحظه‌ای (حالت آزمایشی)' : wsRoomState === 'open' ? 'وب‌سوکت متصل' : 'سرویس پیام REST'}
+          <Badge tone={wsRoomState === 'connecting' ? 'amber' : 'mint'} dot>
+            {wsRoomState === 'connecting' ? 'در حال اتصال' : 'آنلاین'}
           </Badge>
         </>}
       />
@@ -205,7 +205,7 @@ export default function MessengerPage() {
             <SearchInput value={roomSearch} onChange={setRoomSearch} placeholder="جست‌وجوی نام اتاق..." size="sm" />
             {groupStatusQ.data && (
               <div className="muted small" style={{ fontSize: 10.5 }}>
-                وضعیت گروه‌های ساختمانی: {groupStatusQ.data.exists ? 'دارای گروه فعال' : 'گروهی ساخته نشده است'} • خروجی سرویس groups/status
+                وضعیت گروه‌های ساختمانی: {groupStatusQ.data.exists ? 'دارای گروه فعال' : 'گروهی ساخته نشده است'}
               </div>
             )}
           </div>
@@ -220,7 +220,7 @@ export default function MessengerPage() {
                 <button key={room.id} type="button" className={`room-item ${room.id === activeRoomId ? 'active' : ''}`} onClick={() => selectRoom(room)}>
                   <Avatar name={room.name || room.title} size="md" color={isGroup ? '#4e63f5' : undefined} />
                   <div className="room-copy">
-                    <div className="room-title">{room.name || room.title}</div>
+                    <div className="room-title">{itemTitle(room, 'گفتگو')}</div>
                     <div className="room-last">{last?.content || (isGroup ? 'گروه همسایگان و اعضای ساختمان' : 'گفتگوی خصوصی یک‌به‌یک')}</div>
                   </div>
                   <div className="room-meta">
@@ -247,11 +247,11 @@ export default function MessengerPage() {
                   <button type="button" className="btn btn-soft btn-sm" onClick={() => { setMobileRoomOpen(false); setSearchParams({}, { replace: true }); }} title="بازگشت به فهرست اتاق‌ها">
                     <ArrowRight size={16} />
                   </button>
-                  <Avatar name={activeRoom?.name || activeRoom?.title} size="md" />
+                  <Avatar name={itemTitle(activeRoom, 'گفتگو')} size="md" />
                   <div>
-                    <div className="fw-800 fs-14">{activeRoom?.name || activeRoom?.title || 'گفتگو'}</div>
+                    <div className="fw-800 fs-14">{itemTitle(activeRoom, 'گفتگو')}</div>
                     <div className="muted small" style={{ fontSize: 11 }}>
-                      {activeRoom?.room_type === 'group' ? 'گفتگوی گروهی ساختمان' : 'گفتگوی خصوصی'} • {wsRoomState === 'mock' ? 'همگام‌سازی زنده آزمایشی' : 'پلتفرم پیام‌رسان'}
+                      {activeRoom?.room_type === 'group' ? 'گفتگوی گروهی ساختمان' : 'گفتگوی خصوصی'} • پیام‌رسان زنده
                     </div>
                   </div>
                 </div>
@@ -290,9 +290,9 @@ export default function MessengerPage() {
                       {selectMode && (
                         <span className={`msg-select-check ${checked ? 'checked' : ''}`}>{checked && <Check size={12} color="#fff" style={{ display: 'block', margin: 2 }} />}</span>
                       )}
-                      {!isMine && <Avatar name={`${m.sender?.first_name || ''} ${m.sender?.last_name || ''}`} size="xs" />}
+                      {!isMine && <Avatar name={personName(m.sender, 'همسایه')} size="xs" />}
                       <div className="msg-bubble">
-                        {!isMine && <div className="msg-sender-name">{[m.sender?.first_name, m.sender?.last_name].filter(Boolean).join(' ') || 'همسایه'}</div>}
+                        {!isMine && <div className="msg-sender-name">{personName(m.sender, 'همسایه')}</div>}
                         {m.attachment && (
                           isDataImg
                             ? <img src={m.attachment} alt="تصویر ارسال‌شده" className="msg-attachment-img" />
@@ -324,8 +324,8 @@ export default function MessengerPage() {
       <NewPrivateModal open={newPrivateOpen} onClose={() => setNewPrivateOpen(false)} onDone={(room) => { setNewPrivateOpen(false); roomsQ.refetch(); inboxQ.refetch(); if (room?.id) selectRoom(room); }} />
 
       {/* Room info modal: calls GET /chat/rooms/{id}/, /info/, /private/ */}
-      <Modal open={infoOpen} onClose={() => setInfoOpen(false)} title="اطلاعات و جزئیات اتاق گفتگو" size="md" description="اطلاعات دقیق دریافت‌شده از سرویس‌های رسمی OpenAPI چت">
-        {infoOpen && activeRoom && <RoomInfoBox room={activeRoom} wsRoomState={wsRoomState} wsHistoryState={wsHistoryState} onDeleteRoom={deleteRoom} />}
+      <Modal open={infoOpen} onClose={() => setInfoOpen(false)} title="اطلاعات و جزئیات اتاق گفتگو" size="md" description="جزئیات و اعضای این گفتگو">
+        {infoOpen && activeRoom && <RoomInfoBox room={activeRoom} onDeleteRoom={deleteRoom} />}
       </Modal>
     </div>
   );
@@ -342,7 +342,7 @@ function ChatComposer({ onSend, onAttach }) {
   };
   return (
     <form className="chat-composer" onSubmit={submit}>
-      <button type="button" className="btn btn-soft btn-md" style={{ borderRadius: '50%', width: 44, height: 44, padding: 0 }} onClick={() => fileRef.current?.click()} title="ارسال پیوست فایل (POST /chat/attachments/)">
+      <button type="button" className="btn btn-soft btn-md" style={{ borderRadius: '50%', width: 44, height: 44, padding: 0 }} onClick={() => fileRef.current?.click()} title="ارسال پیوست فایل">
         <Paperclip size={19} />
       </button>
       <input ref={fileRef} type="file" hidden accept="image/*,.pdf,.txt,.doc,.docx" onChange={(e) => { const f = e.target.files?.[0]; if (f) onAttach(f); e.target.value = ''; }} />
@@ -394,15 +394,15 @@ function NewPrivateModal({ open, onClose, onDone }) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="شروع گفتگوی خصوصی با همسایه" description="فهرست اعضا از GET /chat/members/ و ساخت اتاق از POST /chat/rooms/private/">
+    <Modal open={open} onClose={onClose} title="شروع گفتگوی خصوصی با همسایه" description="یک همسایه را انتخاب کنید تا گفتگوی خصوصی آغاز شود.">
       <div className="stack">
         {membersQ.loading ? <p className="muted small">در حال دریافت فهرست همسایه‌ها...</p> : membersQ.items.map((m) => (
           <div key={m.id} className="row between card" style={{ padding: '10px 14px' }}>
             <div className="row gap-10">
-              <Avatar name={m.name || `${m.first_name} ${m.last_name}`} size="sm" />
+              <Avatar name={personName(m, 'همسایه')} size="sm" />
               <div>
-                <div className="fw-700 fs-13">{m.full_name || m.name}</div>
-                <div className="muted small ltr">{m.phone_number}</div>
+                <div className="fw-700 fs-13">{personName(m, 'همسایه')}</div>
+                <div className="muted small ltr">{displayPhone(m.phone_number) || '—'}</div>
               </div>
             </div>
             <Button size="sm" variant="soft" loading={busyId === m.id} onClick={() => start(m.id)}>گفتگو</Button>
@@ -413,22 +413,19 @@ function NewPrivateModal({ open, onClose, onDone }) {
   );
 }
 
-function RoomInfoBox({ room, wsRoomState, wsHistoryState, onDeleteRoom }) {
+function RoomInfoBox({ room, onDeleteRoom }) {
   const isGroup = room.room_type === 'group';
   const baseQ = useQuery('getchat_rooms_id', { params: { id: room.id }, enabled: true });
   const infoQ = useQuery('getchat_rooms_id_info', { params: { id: room.id }, enabled: true });
   const privQ = useQuery('getchat_rooms_id_private', { params: { id: room.id }, enabled: !isGroup });
   return (
     <div className="stack">
-      <DetailGrid data={{ ...(baseQ.data || {}), ...(infoQ.data || {}) }} fields={[
+      <DetailGrid data={{ ...(baseQ.data || {}), ...(infoQ.data || {}), ...(privQ.data || {}) }} fields={[
         { key: 'name', label: 'نام اتاق' },
         { key: 'room_type', label: 'نوع گفتگو', render: (d) => d.room_type === 'group' ? 'گروهی' : 'خصوصی' },
-        { key: 'members_count', label: 'تعداد اعضا (در گروه)' },
+        ...(isGroup ? [{ key: 'members_count', label: 'تعداد اعضا' }] : []),
         { key: 'id', label: 'شناسه اتاق', full: true },
       ]} />
-      {wsHistoryState && <div className="small muted">کانال تاریخچه/سایدبار WebSocket ({operationMap.ws_chat_history.path}): {wsHistoryState === 'mock' ? 'حالت آزمایشی' : wsHistoryState}</div>}
-      {wsRoomState && <div className="small muted">کانال اتاق WebSocket ({operationMap.ws_chat_room.path}): {wsRoomState === 'mock' ? 'حالت آزمایشی' : wsRoomState}</div>}
-      {privQ.data && <div className="small muted">اطلاعات گفتگوی خصوصی (/private/) دریافت شد.</div>}
       <div className="row justify-end">
         <Button variant="danger-soft" size="sm" icon={Trash2} onClick={onDeleteRoom} confirmMessage="حذف">
           {isGroup ? 'حذف این گروه' : 'حذف و بستن گفتگوی خصوصی'}

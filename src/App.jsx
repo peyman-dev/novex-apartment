@@ -1,7 +1,8 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Building2 } from 'lucide-react';
 import { useAuth } from './contexts/AuthContext.jsx';
+import { applyUiScale, getUiScale } from './utils/uiScale.js';
 import AuthLayout from './layouts/AuthLayout.jsx';
 import MainLayout from './layouts/MainLayout.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
@@ -33,7 +34,6 @@ const PollsPage = lazy(() => import('./pages/polls/PollsPage.jsx'));
 const MessengerPage = lazy(() => import('./pages/messenger/MessengerPage.jsx'));
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage.jsx'));
 const UsersPage = lazy(() => import('./pages/users/UsersPage.jsx'));
-const ProfilePage = lazy(() => import('./pages/profile/ProfilePage.jsx'));
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage.jsx'));
 const AdminPage = lazy(() => import('./pages/admin/AdminPage.jsx'));
 const HealthPage = lazy(() => import('./pages/health/HealthPage.jsx'));
@@ -84,6 +84,9 @@ const LazyWrap = ({ children }) => (
 );
 
 export default function App() {
+  // اعمال مقیاس رابط کاربری ذخیره‌شده در مرورگر، هنگام راه‌اندازی برنامه
+  useEffect(() => { applyUiScale(getUiScale()); }, []);
+
   return (
     <Routes>
       <Route path="/login" element={<AuthLayout />}>
@@ -120,7 +123,7 @@ export default function App() {
         <Route path="chat" element={<Navigate to="/messenger" replace />} />
         <Route path="notifications" element={<LazyWrap><NotificationsPage /></LazyWrap>} />
         <Route path="users" element={<LazyWrap><UsersPage /></LazyWrap>} />
-        <Route path="profile" element={<LazyWrap><ProfilePage /></LazyWrap>} />
+        <Route path="profile" element={<LazyWrap><SettingsPage /></LazyWrap>} />
         <Route path="settings" element={<LazyWrap><SettingsPage /></LazyWrap>} />
         <Route path="admin" element={<LazyWrap><AdminPage /></LazyWrap>} />
         <Route path="health" element={<LazyWrap><HealthPage /></LazyWrap>} />

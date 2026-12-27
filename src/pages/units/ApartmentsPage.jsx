@@ -9,8 +9,9 @@ import { DataTable } from '../../design-system/data.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal, moneyCell, BarsChart } from '../../components/common.jsx';
-import { APT_STATUS_OPTS, VALUE_LABELS } from '../../utils/options.js';
+import { APT_STATUS_OPTS, valueLabel } from '../../utils/options.js';
 import { toPersianDigits, formatMoney, formatDateTime } from '../../utils/format.js';
+import { roleLabel } from '../../utils/labels.js';
 
 export default function ApartmentsPage() {
   const { contexts, activeContext, user, refreshContextFromAccounts } = useAuth();
@@ -30,7 +31,7 @@ export default function ApartmentsPage() {
       if (!byApt.has(c.apartment_id)) byApt.set(c.apartment_id, { ...c, roles: new Set([c.role]) });
       else byApt.get(c.apartment_id).roles.add(c.role);
     }
-    const arr = [...byApt.values()].map((a) => ({ ...a, roleLabels: [...a.roles].join(', ') }));
+    const arr = [...byApt.values()].map((a) => ({ ...a, roleLabels: [...a.roles].map(roleLabel).join('، ') }));
     for (const a of saQ.items) {
       if (!arr.some((x) => x.apartment_id === a.id)) arr.push({ ...a, apartment_id: a.apartment_id || a.id, fromAdmin: true });
     }
@@ -59,7 +60,7 @@ export default function ApartmentsPage() {
     <div className="stack-lg">
       <PageHeader
         title="ساختمان‌ها و املاک مدیریتی"
-        subtitle="ساختمان‌های ثبت‌شده در حساب شما از طریق سرویس Accounts و مدیریت وضعیت و واحدهای آن‌ها"
+        subtitle="ساختمان‌های ثبت‌شده در حساب شما و مدیریت وضعیت و واحدهای آن‌ها"
         icon={Building}
         actions={<>
           {effectiveRole === 'super_admin' && <Button variant="outline" icon={RefreshCw} onClick={() => saQ.refetch()}>دریافت فهرست کامل مدیر کل</Button>}
@@ -72,7 +73,7 @@ export default function ApartmentsPage() {
           <div className="card card-padded stack" key={apt.apartment_id}>
             <div className="between">
               <span className="section-icon"><Building2 size={22} /></span>
-              <StatusBadge status={apt.status || (apt.is_active !== false ? 'active' : 'inactive')} label={apt.status === 'active' || (!apt.status && apt.is_active !== false) ? 'فعال' : (VALUE_LABELS[apt.status] || apt.status)} />
+              <StatusBadge status={apt.status || (apt.is_active !== false ? 'active' : 'inactive')} label={valueLabel(apt.status || (apt.is_active !== false ? 'active' : 'inactive'))} />
             </div>
             <div>
               <h3 className="fw-800 fs-18">{apt.title}</h3>
@@ -80,7 +81,7 @@ export default function ApartmentsPage() {
             </div>
             <div className="row gap-8 wrap">
               <Badge tone="blue">{apt.floors ? `${toPersianDigits(apt.floors)} طبقه` : 'ساختمان مسکونی'}</Badge>
-              {apt.fromAdmin && <Badge tone="purple">دریافت از سرویس مدیر کل</Badge>}
+              {apt.fromAdmin && <Badge tone="purple">ثبت‌شده توسط مدیر کل</Badge>}
             </div>
             <div className="row gap-8 wrap mt-8">
               <Button size="xs" variant="soft" icon={LayoutDashboard} onClick={() => setDashApt(apt)}>داشبورد ساختمان</Button>
@@ -89,9 +90,9 @@ export default function ApartmentsPage() {
               <Button size="xs" variant="outline" onClick={() => setStatusApt(apt)}>وضعیت</Button>
             </div>
             <div className="row gap-8 wrap">
-              <Button size="xs" variant="soft" onClick={() => setMgrApt(apt)}>ویرایش مدیریتی (/manager/)</Button>
+              <Button size="xs" variant="soft" onClick={() => setMgrApt(apt)}>ویرایش مدیریتی</Button>
               <Button size="xs" variant="danger-soft" icon={Trash2} onClick={() => deleteApt(apt)}>حذف ساختمان</Button>
-              <Button size="xs" variant="soft" onClick={() => deleteApt(apt, true)}>حذف مدیریتی (/manager/)</Button>
+              <Button size="xs" variant="soft" onClick={() => deleteApt(apt, true)}>حذف مدیریتی</Button>
             </div>
           </div>
         ))}
@@ -101,12 +102,18 @@ export default function ApartmentsPage() {
       <FormModal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="ثبت ساختمان جدید"
-        description="سرویس رسمی POST /apartments/ — پس از ثبت، ساختمان جدید به فهرست زمینه‌های حساب شما اضافه می‌شود."
+        description="پس از ثبت، ساختمان جدید به فهرست زمینه‌های حساب شما اضافه می‌شود."
         operation="postapartments"
         fields={[
           { name: 'title', label: 'نام ساختمان', required: true, full: true, placeholder: 'مثلاً مجتمع مسکونی سروستان' },
           { name: 'description', label: 'توضیحات و نشانی', type: 'textarea', rows: 2, full: true },
-          { name: 'options', label: 'امکانات ساختمان', type: 'tags', suggestions: ['has_elevator', 'has_parking', 'has_storage', 'has_roof', 'has_lobby'], defaultValue: ['has_elevator', 'has_parking'], hint: 'شناسه‌های امکانات به صورت آرایه متنی ارسال می‌شوند' },
+          { name: 'options', label: 'امکانات ساختمان', type: 'tags', suggestions: [
+            { value: 'has_elevator', label: 'آسانسور' },
+            { value: 'has_parking', label: 'پارکینگ' },
+            { value: 'has_storage', label: 'انباری' },
+            { value: 'has_roof', label: 'بام' },
+            { value: 'has_lobby', label: 'لابی' },
+          ], defaultValue: ['has_elevator', 'has_parking'], hint: 'امکانات موردنظر ساختمان را انتخاب کنید.' },
           { name: 'status', type: 'select', label: 'وضعیت اولیه', options: APT_STATUS_OPTS, defaultValue: 'active' },
         ]}
         onSuccess={async () => { setCreateOpen(false); await refreshContextFromAccounts(); data.invalidate(['Accounts']); }}
@@ -116,7 +123,7 @@ export default function ApartmentsPage() {
       <FormModal
         open={Boolean(editApt)} onClose={() => setEditApt(null)}
         title={`ویرایش ساختمان ${editApt?.title || ''}`}
-        description="سرویس رسمی PUT /apartments/{apartment_id}/"
+
         operation="putapartments_apartment_id"
         pathParams={{ apartment_id: editApt?.apartment_id }}
         initialValues={editApt || {}}
@@ -133,7 +140,7 @@ export default function ApartmentsPage() {
       <FormModal
         open={Boolean(statusApt)} onClose={() => setStatusApt(null)}
         title={`تغییر وضعیت ${statusApt?.title || ''}`}
-        description="سرویس PUT /apartments/{apartment_id}/status/"
+
         operation="putapartments_apartment_id_status"
         pathParams={{ apartment_id: statusApt?.apartment_id }}
         initialValues={{ status: statusApt?.status || 'active' }}
@@ -146,7 +153,7 @@ export default function ApartmentsPage() {
       <FormModal
         open={Boolean(mgrApt)} onClose={() => setMgrApt(null)}
         title={`ویرایش مدیریتی ${mgrApt?.title || ''}`}
-        description="سرویس PUT /manager/apartments/{apartment_id}/"
+
         operation="putmanager_apartments_apartment_id"
         pathParams={{ apartment_id: mgrApt?.apartment_id }}
         initialValues={{ title: mgrApt?.title, address: mgrApt?.address || '', status: mgrApt?.status || 'active' }}
@@ -162,7 +169,7 @@ export default function ApartmentsPage() {
       <ApartmentDashDrawer apt={dashApt} onClose={() => setDashApt(null)} />
 
       {/* Apartment rules Drawer */}
-      <Drawer open={Boolean(rulesApt)} onClose={() => setRulesApt(null)} title={`آیین‌نامه ${rulesApt?.title || ''}`} description="سرویس GET /apartments/{apartment_id}/rules/">
+      <Drawer open={Boolean(rulesApt)} onClose={() => setRulesApt(null)} title={`آیین‌نامه ${rulesApt?.title || ''}`} >
         {rulesApt && <ApartmentRulesList apartmentId={rulesApt.apartment_id} />}
       </Drawer>
     </div>
@@ -173,7 +180,7 @@ function ApartmentDashDrawer({ apt, onClose }) {
   const q = useQuery('getapartments_apartment_id_dashboard', { params: { apartment_id: apt?.apartment_id }, enabled: Boolean(apt) });
   const d = q.data || {};
   return (
-    <Drawer open={Boolean(apt)} onClose={onClose} title={`داشبورد اختصاصی ${apt?.title || ''}`} description="سرویس GET /apartments/{apartment_id}/dashboard/" size="lg">
+    <Drawer open={Boolean(apt)} onClose={onClose} title={`داشبورد اختصاصی ${apt?.title || ''}`}  size="lg">
       <div className="stack">
         <div className="grid-2 gap-12">
           <StatCard icon={Building2} label="کل واحدها" value={toPersianDigits(d.total_units || d.units || 0)} denominator={d.total_properties} tone="blue" />
@@ -181,7 +188,7 @@ function ApartmentDashDrawer({ apt, onClose }) {
           <StatCard icon={Building} label="واحدهای خالی" value={toPersianDigits(d.vacant_units || 0)} tone="amber" />
           <StatCard icon={LayoutDashboard} label="درخواست‌های باز تعمیرات" value={toPersianDigits(d.maintenance_open || 0)} tone="purple" />
         </div>
-        <SectionCard title="روند اشغال واحدها" subtitle="داده مستقیم از سرویس داشبورد ساختمان">
+        <SectionCard title="روند اشغال واحدها" subtitle="بر اساس داده‌های داشبورد ساختمان">
           <BarsChart data={d.monthly_occupancy || []} valueKey="value" valueName="نرخ اشغال" max={100} suffix="٪" />
         </SectionCard>
         <SectionCard title="آخرین فعالیت‌های این ساختمان">

@@ -11,7 +11,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
-import { toPersianDigits } from '../../utils/format.js';
+import { toPersianDigits, displayPhone } from '../../utils/format.js';
 import { valueLabel } from '../../utils/options.js';
 
 export default function OrganisationPage() {
@@ -37,15 +37,15 @@ export default function OrganisationPage() {
       {tab === 'complexes' && <ComplexesTab />}
       {tab === 'emergency' && (
         <CrudSection
-          title="دفترچه تلفن‌های اضطراری و خدمات فوری" subtitle="سرویس کامل CRUD /emergency-contacts/ — آتش‌نشانی، اورژانس، گاز، آب و پیمانکاران اضطراری"
+          title="دفترچه تلفن‌های اضطراری و خدمات فوری" subtitle="آتش‌نشانی، اورژانس، گاز، آب و پیمانکاران اضطراری"
           listOp="getemergency_contacts" params={{ page: 1, limit: 100 }}
           createOp="postemergency_contacts" createLabel="افزودن شماره اضطراری" createFields={emergencyFields}
           editOp="putemergency_contacts_id" editFields={emergencyFields}
           deleteOp="deleteemergency_contacts_id" deleteConfirmMessage="این شماره اضطراری حذف شود؟"
           columns={[
             { key: 'name', label: 'نام مرجع / واحد', render: (e) => <div className="row gap-10"><span className="badge badge-red"><Siren size={16} /></span><span className="fw-800">{e.name}</span></div> },
-            { key: 'role', label: 'حوزه خدمت', render: (e) => <Badge tone="red">{e.role || 'اضطراری'}</Badge> },
-            { key: 'phone', label: 'شماره تماس', render: (e) => <a className="btn btn-soft btn-sm ltr" href={`tel:${e.phone}`}>{e.phone}</a> },
+            { key: 'role', label: 'حوزه خدمت', render: (e) => <Badge tone="red">{e.role ? valueLabel(e.role) : 'اضطراری'}</Badge> },
+            { key: 'phone', label: 'شماره تماس', render: (e) => <a className="btn btn-soft btn-sm ltr" href={`tel:${e.phone}`}>{displayPhone(e.phone) || '—'}</a> },
             { key: 'is_24h', label: 'ساعات پاسخگویی', render: (e) => e.is_24h ? <Badge tone="mint">۲۴ ساعته</Badge> : <Badge tone="gray">ساعات اداری</Badge> },
             { key: 'address', label: 'نشانی', render: (e) => e.address || '—' },
           ]}
@@ -74,7 +74,7 @@ function MeetingsTab() {
   return (
     <div className="stack">
       <div className="between wrap mb-4">
-        <div><h3 className="fw-800 fs-16">تقویم جلسات ساختمان</h3><p className="muted small mt-4">دریافت جزئیات هر جلسه از GET /meetings/{'{id}'}/</p></div>
+        <div><h3 className="fw-800 fs-16">تقویم جلسات ساختمان</h3><p className="muted small mt-4">برنامه و جزئیات جلسات ساختمان</p></div>
         <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>تعیین جلسه جدید</Button>
       </div>
 
@@ -111,18 +111,18 @@ function MeetingsTab() {
 
       <FormModal
         open={createOpen} onClose={() => setCreateOpen(false)} title="برنامه‌ریزی جلسه جدید"
-        description="سرویس POST /meetings/"
+
         operation="postmeetings" fields={meetingFields}
         onSuccess={() => setCreateOpen(false)}
       />
       <FormModal
         open={Boolean(editMeeting)} onClose={() => setEditMeeting(null)} title={`ویرایش جلسه ${editMeeting?.title || ''}`}
-        description="سرویس PUT /meetings/{id}/"
+
         operation="putmeetings_id" pathParams={{ id: editMeeting?.id }}
         fields={meetingFields}
         onSuccess={() => { setEditMeeting(null); q.refetch(); }}
       />
-      <Modal open={Boolean(viewId)} onClose={() => setViewId(null)} title="جزئیات جلسه" size="md" description="سرویس GET /meetings/{id}/">
+      <Modal open={Boolean(viewId)} onClose={() => setViewId(null)} title="جزئیات جلسه" size="md" >
         {viewId && <MeetingDetail id={viewId} />}
       </Modal>
     </div>
@@ -155,7 +155,7 @@ function safeJalaliParts(iso) {
 function BoardTab() {
   return (
     <CrudSection
-      title="اعضای هیئت‌مدیره ساختمان" subtitle="ترکیب فعلی هیئت‌مدیره — ادامه به ترتیب sort_order"
+      title="اعضای هیئت‌مدیره ساختمان" subtitle="ترکیب فعلی هیئت‌مدیره بر اساس اولویت نمایش"
       listOp="getboard_members" params={{ page: 1, limit: 100 }}
       listFilter={null}
       createOp="postboard_members" createLabel="معرفی عضو هیئت‌مدیره" createFields={boardFields}
@@ -165,7 +165,7 @@ function BoardTab() {
         { key: 'full_name', label: 'عضو هیئت‌مدیره', render: (b) => <div className="row gap-10"><Avatar name={b.full_name} size="sm" /><span className="fw-800">{b.full_name}</span></div> },
         { key: 'seat', label: 'سمت و صندلی در هیئت‌مدیره', render: (b) => <Badge tone="purple">{b.seat || 'عضو'}</Badge> },
         { key: 'role', label: 'نقش پایه', render: (b) => valueLabel(b.role) },
-        { key: 'phone', label: 'شماره تماس', render: (b) => <span className="ltr">{b.phone}</span> },
+        { key: 'phone', label: 'شماره تماس', render: (b) => <span className="ltr">{displayPhone(b.phone) || '—'}</span> },
         { key: 'sort_order', label: 'اولویت', render: (b) => toPersianDigits(b.sort_order || 1) },
         { key: 'can_manage', label: 'دسترسی مدیریتی', render: (b) => b.can_manage ? <Badge tone="mint">مجاز</Badge> : <Badge tone="gray">خیر</Badge> },
       ]}
@@ -207,9 +207,9 @@ function BulletinsTab() {
 
 const bulletinFields = [
   { name: 'title', label: 'عنوان اطلاعیه', required: true, full: true },
-  { name: 'body', label: 'متن کامل اطلاعیه (فیلد body در قرارداد OpenAPI)', type: 'textarea', rows: 4, required: true, full: true },
+  { name: 'body', label: 'متن کامل اطلاعیه', type: 'textarea', rows: 4, required: true, full: true },
   { name: 'audience', type: 'select', label: 'گروه مخاطب', options: [{ value: 'all', label: 'همه ساکنین و مالکین' }, { value: 'resident', label: 'ساکنین' }, { value: 'owner', label: 'مالکین' }], defaultValue: 'all' },
-  { name: 'channel', type: 'select', label: 'کانال ارسال', options: [{ value: 'in_app', label: 'پیام داخل سامانه (in_app)' }, { value: 'sms', label: 'ارسال پیامک (sms)' }, { value: 'all', label: 'هر دو روش (all)' }], defaultValue: 'in_app' },
+  { name: 'channel', type: 'select', label: 'کانال ارسال', options: [{ value: 'in_app', label: 'پیام داخل برنامه' }, { value: 'sms', label: 'ارسال پیامک' }, { value: 'all', label: 'هر دو روش' }], defaultValue: 'in_app' },
   { name: 'is_pinned', type: 'switch', label: 'سنجاق شدن در بالای فهرست', defaultValue: false },
   { name: 'all_units', type: 'switch', label: 'ارسال به همه واحدها', defaultValue: true },
   { name: 'unit_ids', type: 'entityMulti', entity: 'units', label: 'واحدهای مشخص (در صورت غیرفعال بودن گزینه بالا)', full: true },
@@ -253,7 +253,7 @@ function ComplexesTab() {
 
   return (
     <div className="stack-lg">
-      <Alert tone="info">در قرارداد OpenAPI برای بلوک‌های مجتمع فقط سرویس‌های افزودن ساختمان (POST) و جداسازی بلوک (DELETE) ثبت شده‌اند و متد GET مستقیمی برای لیست بلوک‌ها وجود ندارد. بلوک‌های اضافه‌شده در این نشست در بخش پایین نمایش داده می‌شوند.</Alert>
+      <Alert tone="info">بلوک‌هایی که در این نشست به مجتمع اضافه می‌کنید در بخش پایین نمایش داده می‌شوند.</Alert>
 
       <CrudSection
         title="مجتمع‌های مسکونی" subtitle="مدیریت مجتمع‌ها و اتصال ساختمان‌ها به هر مجتمع" icon={Building2}
@@ -275,14 +275,14 @@ function ComplexesTab() {
         ]}
       />
 
-      <SectionCard title="بلوک‌های افزوده‌شده در این نشست (سرویس‌های POST و DELETE بلوک)" icon={Building2}>
+      <SectionCard title="بلوک‌های افزوده‌شده در این نشست" icon={Building2}>
         {visibleBlocks.length === 0 ? <EmptyState compact icon={Building2} title="در این نشست هنوز بلوکی به مجتمع افزوده نشده است" description="از دکمه «افزودن بلوک به مجتمع» در جدول بالا اقدام کنید." /> : (
           <DataTable
             rows={visibleBlocks}
             columns={[
               { key: 'title', label: 'عنوان ساختمان / بلوک' },
               { key: 'complex_id', label: 'مجتمع مربوطه', render: (b) => q.items.find((c) => c.id === b.complex_id)?.name || b.complex_id },
-              { key: 'actions', label: 'عملیات', render: (b) => <Button size="xs" variant="danger-soft" icon={Trash2} onClick={() => removeBlock(b)}>جداسازی از مجتمع (DELETE)</Button> },
+              { key: 'actions', label: 'عملیات', render: (b) => <Button size="xs" variant="danger-soft" icon={Trash2} onClick={() => removeBlock(b)}>جداسازی از مجتمع</Button> },
             ]}
           />
         )}
@@ -314,7 +314,7 @@ const complexFields = [
 
 const emergencyFields = [
   { name: 'name', label: 'نام سازمان یا خدمت', required: true },
-  { name: 'phone', label: 'شماره تماس اضطراری', required: true, ltr: true, placeholder: 'مثلاً 125 یا 09121234567' },
+  { name: 'phone', label: 'شماره تماس اضطراری', required: true, ltr: true, placeholder: 'شماره تماس را وارد کنید' },
   { name: 'role', label: 'حوزه خدمت (مثلاً آتش‌نشانی، تاسیسات...)' },
   { name: 'is_24h', type: 'switch', label: 'پاسخگویی ۲۴ ساعته', defaultValue: true },
   { name: 'address', label: 'نشانی مرکز یا پایگاه', full: true },

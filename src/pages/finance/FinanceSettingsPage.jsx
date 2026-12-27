@@ -24,7 +24,7 @@ export default function FinanceSettingsPage() {
       <div className="layout-1-1">
         <LateFeesPanel />
         <SectionCard
-          title="ضرایب تسهیم واحدها (/settings/distributions/)"
+          title="ضرایب تسهیم واحدها"
           subtitle="برای مشاهده یا تغییر ضریب هر واحد روی دکمه تنظیمات کلیک کنید."
           icon={Percent}
         >
@@ -40,7 +40,7 @@ export default function FinanceSettingsPage() {
         </SectionCard>
       </div>
 
-      <Modal open={Boolean(selectedUnit)} onClose={() => setSelectedUnit(null)} title={`ضریب تسهیم ${selectedUnit?.unit_title || ''}`} size="md" description="دریافت از GET /settings/distributions/{unit_id}/ و ثبت با PUT /settings/distributions/{unit_id}/">
+      <Modal open={Boolean(selectedUnit)} onClose={() => setSelectedUnit(null)} title={`ضریب تسهیم ${selectedUnit?.unit_title || ''}`} size="md" >
         {selectedUnit && <UnitDistributionBox unitRow={selectedUnit} onClose={() => setSelectedUnit(null)} />}
       </Modal>
     </div>
@@ -53,7 +53,7 @@ function LateFeesPanel() {
   return (
     <SectionCard
       title="تنظیمات جریمه دیرکرد شارژ"
-      subtitle="سرویس GET و PUT /settings/late-fees/"
+
       icon={AlertTriangle}
     >
       <SmartForm
@@ -107,7 +107,7 @@ function UnitDistributionBox({ unitRow, onClose }) {
     <div className="stack">
       <div className="between wrap">
         <span className="muted small">ضریب فعلی: <b>{d.charge_coefficient || '—'}</b></span>
-        <Button size="xs" variant="ghost" onClick={q.refetch}>بازخوانی از سرور</Button>
+        <Button size="xs" variant="ghost" onClick={q.refetch}>بازخوانی اطلاعات</Button>
       </div>
       <div className="stack">
         <div className="form-field">

@@ -2,7 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { MultiSelect, Select, SearchInput, FormField, ComboBox } from '../design-system/form.jsx';
 import { useList, useQuery } from '../contexts/DataContext.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { toArray, itemTitle } from '../utils/format.js';
+import { toArray, itemTitle, isUuid, personName, displayPhone } from '../utils/format.js';
+import { roleLabel } from '../utils/labels.js';
 
 const ENTITY_META = {
   units: { label: 'انتخاب واحد...', getId: (x) => x.id || x.unit_id },
@@ -22,8 +23,8 @@ const ENTITY_META = {
 
 function optionLabel(kind, x) {
   if (kind === 'members') {
-    const name = x.full_name || [x.first_name, x.last_name].filter(Boolean).join(' ') || x.name || x.phone_number || x.phone;
-    return `${name || 'کاربر'}${x.phone_number || x.phone ? ` • ${x.phone_number || x.phone}` : ''}`;
+    const name = personName(x, 'کاربر');
+    return `${name}${x.phone_number || x.phone ? ` • ${displayPhone(x.phone_number || x.phone)}` : ''}`;
   }
   if (kind === 'units') {
     const t = x.title || x.unit_title || x.name || (x.code ? `واحد ${x.code}` : itemTitle(x, 'واحد'));
@@ -32,7 +33,8 @@ function optionLabel(kind, x) {
   if (kind === 'tickets') return `${x.title || 'درخواست تعمیر'}${x.unit_title ? ` (${x.unit_title})` : ''}`;
   if (kind === 'charges') return x.title || x.description || 'شارژ';
   if (kind === 'funds') return x.title || x.bank_name || 'صندوق';
-  if (kind === 'parking' || kind === 'storage') return `${kind === 'parking' ? 'جایگاه' : 'انباری'} ${x.code || x.id?.slice(0, 6)}${x.floor !== undefined ? ` • طبقه ${x.floor}` : ''}`;
+  if (kind === 'parking' || kind === 'storage') return `${kind === 'parking' ? 'جایگاه' : 'انباری'} ${x.code || x.title || x.name || 'ثبت‌شده'}${x.floor !== undefined ? ` • طبقه ${x.floor}` : ''}`;
+  if (kind === 'roles') return roleLabel(x.name || x.title || x.label);
   return itemTitle(x, String(x?.name || x?.title || 'مورد'));
 }
 
@@ -96,7 +98,7 @@ export function EntitySelect({ entity, multiple = false, value, onChange, label,
     return (
       <ComboBox
         label={label} required={required}
-        hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)}
+        hint={hint || (loadErr ? 'برخی گزینه‌ها قابل دریافت نیستند.' : undefined)}
         error={error} options={all} multiple={multiple}
         value={multiple ? (Array.isArray(value) ? value : []) : (value ?? '')}
         onChange={onChange} placeholder={placeholder || meta.label}
@@ -105,18 +107,18 @@ export function EntitySelect({ entity, multiple = false, value, onChange, label,
     );
   }
   if (multiple) {
-    return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} />;
+    return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها قابل دریافت نیستند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} />;
   }
 
   const filtered = filterText.trim() ? all.filter((o) => o.label.toLowerCase().includes(filterText.trim().toLowerCase())) : all;
   const currentMissing = value && !all.some((o) => String(o.value) === String(value));
   return (
-    <FormField label={label} required={required} hint={hint || (loadErr ? 'فهرست آماده نشد؛ برای بارگذاری دوباره تلاش کنید.' : loading ? 'در حال دریافت فهرست از سرور...' : undefined)} error={error} className={className}>
+    <FormField label={label} required={required} hint={hint || (loadErr ? 'فهرست آماده نشد؛ برای بارگذاری دوباره تلاش کنید.' : loading ? 'در حال دریافت فهرست...' : undefined)} error={error} className={className}>
       {all.length > 12 && <div className="entity-filter"><SearchInput compact value={filterText} onChange={setFilterText} placeholder="فیلتر سریع فهرست..." /></div>}
       <Select
         value={value || ''}
         onChange={onChange}
-        options={currentMissing ? [...filtered, { value, label: String(value) }] : filtered}
+        options={currentMissing ? [...filtered, { value, label: isUuid(value) ? 'مورد انتخاب‌شده' : String(value) }] : filtered}
         placeholder={loading ? 'در حال بارگذاری...' : (placeholder || meta.label)}
         disabled={disabled || loading}
         error={error}

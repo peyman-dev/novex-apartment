@@ -45,21 +45,21 @@ export default function MaintenancePage() {
 
       <div className="between wrap mb-12">
         <SegmentedControl
-          options={[{ value: 'board', label: 'تابلوی کاری (Kanban)', icon: LayoutGrid }, { value: 'table', label: 'نمایش جدولی', icon: Table2 }]}
+          options={[{ value: 'board', label: 'تابلوی کاری', icon: LayoutGrid }, { value: 'table', label: 'نمایش جدولی', icon: Table2 }]}
           value={viewMode} onChange={setViewMode}
         />
       </div>
 
       {viewMode === 'board' ? <TicketBoard onOpen={(t) => setSelectedId(t.id)} /> : <TicketTable onOpen={(t) => setSelectedId(t.id)} />}
 
-      <SectionCard title="دسته‌بندی‌های فنی تعمیرات" subtitle="خدمات فنی ساختمان در GET/POST /maintenance/categories/">
+      <SectionCard title="دسته‌بندی‌های فنی تعمیرات" subtitle="دسته‌بندی خدمات فنی ساختمان">
         <MaintenanceCategoriesBox />
       </SectionCard>
 
       <FormModal
         open={createOpen} onClose={() => setCreateOpen(false)}
         title="ثبت درخواست تعمیرات جدید"
-        description="سرویس POST /maintenance/tickets/ — تیکت پس از ثبت با وضعیت «باز» وارد تابلو می‌شود."
+        description="تیکت پس از ثبت با وضعیت «باز» وارد تابلو می‌شود."
         operation="postmaintenance_tickets" fields={ticketFields} size="lg"        onSuccess={() => setCreateOpen(false)}
       />
 
@@ -106,7 +106,7 @@ function TicketBoard({ onOpen }) {
           return (
             <div className="ticket-lane" key={status}>
               <div className="ticket-lane-head">
-                <span>{opts?.label || status}</span>
+                <span>{opts?.label || statusLabel(status)}</span>
                 <Badge tone={idx === 0 ? 'blue' : idx === 1 ? 'amber' : idx === 2 ? 'purple' : 'mint'}>{toPersianDigits(items.length)}</Badge>
               </div>
               {items.length === 0 ? <p className="muted small text-center" style={{ padding: 14 }}>موردی نیست</p> : items.map((t) => (
@@ -258,7 +258,7 @@ function TicketDetailModal({ ticketId }) {
         <div className="stack mb-12" style={{ maxHeight: 210, overflowY: 'auto' }}>
           {comments.length === 0 ? <p className="muted small">هنوز پیامی ثبت نشده است.</p> : comments.map((c, i) => (
             <div key={i} className="card card-padded small" style={{ background: '#f8f9ff', borderRadius: 14 }}>
-              {typeof c === 'string' ? c : (c.body || c.text || c.content || JSON.stringify(c))}
+              {typeof c === 'string' ? c : (c.body || c.text || c.content || c.title || c.message || 'پیام بدون متن')}
             </div>
           ))}
         </div>
