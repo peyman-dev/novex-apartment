@@ -7,7 +7,7 @@ import { Modal, useConfirm } from '../../design-system/overlays.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { useList, useData } from '../../contexts/DataContext.jsx';
 import { FormModal } from '../../components/common.jsx';
-import { toPersianDigits } from '../../utils/format.js';
+import { toPersianDigits, displayPhone } from '../../utils/format.js';
 
 const vendorFields = [
   { name: 'name', label: 'نام فروشگاه یا ارائه‌دهنده خدمات', required: true, full: true, placeholder: 'مثلاً تاسیسات آرمان' },
@@ -137,7 +137,7 @@ export default function VendorsPage() {
                 <span className="mode-option-icon"><Store size={24} /></span>
                 <div>
                   <div className="fw-800 fs-16">{detailVendor.name}</div>
-                  <div className="muted small ltr" style={{ direction: 'ltr', textAlign: 'right', marginTop: 4 }}>{detailVendor.phone || 'بدون شماره'}</div>
+                  <div className="muted small ltr" style={{ direction: 'ltr', textAlign: 'right', marginTop: 4 }}>{displayPhone(detailVendor.phone) || 'بدون شماره'}</div>
                 </div>
               </div>
             </div>

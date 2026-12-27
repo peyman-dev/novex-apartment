@@ -10,7 +10,7 @@ import { SectionCard, StatCard, Button, Badge, StatusBadge, ProgressBar, Skeleto
 import { DataTable, Tabs } from '../../design-system/data.jsx';
 import { BuildingArt } from '../../assets/BuildingArt.jsx';
 import { BarsChart, DonutChart, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS } from '../../utils/format.js';
+import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS, displayPhone } from '../../utils/format.js';
 import { roleLabel, statusLabel } from '../../utils/labels.js';
 import { valueLabel } from '../../utils/options.js';
 
@@ -209,7 +209,7 @@ function OwnerDashboard() {
               {reportQ.items.slice(0, 6).map((u) => (
                 <div key={u.id} className="p-12 card-flat" style={{ background: '#fafbff', borderRadius: 14, padding: 12 }}>
                   <div className="between"><strong className="fs-13">{u.unit_title || u.title}</strong><span className="primary-text fw-700">{formatMoney(u.debt || 0)}</span></div>
-                  <div className="muted small mt-4">{u.resident_name || 'بدون ساکن'} {u.owner_phone ? `• مالک: ${u.owner_phone}` : ''}</div>
+                  <div className="muted small mt-4">{u.resident_name || 'بدون ساکن'} {u.owner_phone ? `• مالک: ${displayPhone(u.owner_phone)}` : ''}</div>
                 </div>
               ))}
             </div>

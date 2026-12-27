@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, ChevronDown, ArrowUpDown, Download, RotateCcw, Search } from 'lucide-react';
 import { cx, EmptyState, ErrorState, Skeleton, Badge, StatusBadge } from './primitives.jsx';
-import { toArray, paginationInfo, formatNumber, formatMoney, formatDate, formatDateTime, toPersianDigits, isUuid, cleanDisplayText } from '../utils/format.js';
+import { toArray, paginationInfo, formatNumber, formatMoney, formatDate, formatDateTime, toPersianDigits, isUuid, cleanDisplayText, displayPhone } from '../utils/format.js';
 import { fieldLabel, statusLabel } from '../utils/labels.js';
 import { valueLabel } from '../utils/options.js';
 
@@ -83,6 +83,7 @@ export function autoCell(value, field = '') {
   if (typeof value === 'boolean') return value ? <Badge tone="mint">بله</Badge> : <Badge tone="gray">خیر</Badge>;
   if (typeof value === 'string' && isUuid(value)) return <span className="muted">—</span>;
   if (/(^|_)status_code$/.test(field)) return <span className="muted">—</span>;
+  if (/(^|_)(phone|mobile|phone_number)$/.test(field)) return displayPhone(value) || <span className="muted">—</span>;
   if (typeof value === 'object') {
     if (Array.isArray(value)) return `${formatNumber(value.length)} مورد`;
     return cleanDisplayText(value.name || value.title || value.full_name || value.option || value.label, 'جزئیات');

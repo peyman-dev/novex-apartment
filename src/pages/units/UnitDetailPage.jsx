@@ -9,7 +9,7 @@ import { Tabs, DataTable } from '../../design-system/data.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { InfoFields, FormModal, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, toPersianDigits } from '../../utils/format.js';
+import { formatMoney, toPersianDigits, displayPhone } from '../../utils/format.js';
 import { statusLabel, roleLabel } from '../../utils/labels.js';
 import { ROLE_OPTS, UNIT_STATUS_OPTS, ACTIVE_STATUS_OPTS } from '../../utils/options.js';
 
@@ -83,8 +83,8 @@ export default function UnitDetailPage() {
             { key: 'floor', label: 'طبقه', value: u.floor !== undefined ? toPersianDigits(u.floor) : undefined },
             { key: 'area_sqm', label: 'متراژ (متر مربع)', value: u.area_sqm || u.area ? `${toPersianDigits(u.area_sqm || u.area)} متر` : undefined },
             { key: 'owner_name', label: 'نام مالک' },
-            { key: 'owner_phone', label: 'شماره مالک', value: u.owner_phone ? <span className="ltr">{u.owner_phone}</span> : undefined },
-            { key: 'resident_phone', label: 'شماره ساکن', value: u.resident_phone ? <span className="ltr">{u.resident_phone}</span> : undefined },
+            { key: 'owner_phone', label: 'شماره مالک', value: u.owner_phone ? <span className="ltr">{displayPhone(u.owner_phone)}</span> : undefined },
+            { key: 'resident_phone', label: 'شماره ساکن', value: u.resident_phone ? <span className="ltr">{displayPhone(u.resident_phone)}</span> : undefined },
             { key: 'is_active', label: 'واحد فعال', value: u.is_active !== false },
           ]} />
         </div>

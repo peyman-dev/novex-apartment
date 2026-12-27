@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { MultiSelect, Select, SearchInput, FormField, ComboBox } from '../design-system/form.jsx';
 import { useList, useQuery } from '../contexts/DataContext.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
-import { toArray, itemTitle, isUuid, personName } from '../utils/format.js';
+import { toArray, itemTitle, isUuid, personName, displayPhone } from '../utils/format.js';
 import { roleLabel } from '../utils/labels.js';
 
 const ENTITY_META = {
@@ -24,7 +24,7 @@ const ENTITY_META = {
 function optionLabel(kind, x) {
   if (kind === 'members') {
     const name = personName(x, 'کاربر');
-    return `${name}${x.phone_number || x.phone ? ` • ${x.phone_number || x.phone}` : ''}`;
+    return `${name}${x.phone_number || x.phone ? ` • ${displayPhone(x.phone_number || x.phone)}` : ''}`;
   }
   if (kind === 'units') {
     const t = x.title || x.unit_title || x.name || (x.code ? `واحد ${x.code}` : itemTitle(x, 'واحد'));

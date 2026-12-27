@@ -9,7 +9,7 @@ import { CrudSection } from '../../components/CrudSection.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { moneyCell, dateCell } from '../../components/common.jsx';
 import { statusLabel } from '../../utils/labels.js';
-import { toPersianDigits, formatMoney } from '../../utils/format.js';
+import { toPersianDigits, formatMoney, displayPhone } from '../../utils/format.js';
 
 const residentFields = (withUnit = true) => [
   ...(withUnit ? [{ name: 'unit_id', type: 'entity', entity: 'units', label: 'واحد ملک', required: true, full: true }] : []),
@@ -68,7 +68,7 @@ export default function OwnerPage() {
           editInitialValues={(r) => ({ ...r, is_active: r.is_active !== false })}
           columns={[
             { key: 'resident_name', label: 'ساکن', render: (r) => <div className="row gap-10"><Avatar name={r.resident_name} size="sm" /><span className="fw-700">{r.resident_name || '—'}</span></div> },
-            { key: 'resident_phone', label: 'شماره همراه', render: (r) => <span className="ltr">{r.resident_phone || r.phone || '—'}</span> },
+            { key: 'resident_phone', label: 'شماره همراه', render: (r) => <span className="ltr">{displayPhone(r.resident_phone || r.phone) || '—'}</span> },
             { key: 'owner_name', label: 'مالک', render: (r) => r.owner_name || '—' },
             { key: 'contract_end_date', label: 'پایان قرارداد', render: (r) => dateCell(r.contract_end_date) },
             { key: 'is_active', label: 'وضعیت', render: (r) => <Badge tone={r.is_active !== false ? 'mint' : 'gray'}>{r.is_active !== false ? 'فعال' : 'غیرفعال'}</Badge> },
@@ -122,7 +122,7 @@ export default function OwnerPage() {
             title="گزارش ساکنین واحدها" listOp="getowner_reports_residents" params={{ page: 1, limit: 100 }}
             columns={[
               { key: 'title', label: 'واحد', render: (u) => <span className="fw-700">{u.title || u.unit_title}</span> },
-              { key: 'resident_name', label: 'نام ساکن' }, { key: 'resident_phone', label: 'تلفن ساکن', render: (r) => <span className="ltr">{r.resident_phone || '—'}</span> },
+              { key: 'resident_name', label: 'نام ساکن' }, { key: 'resident_phone', label: 'تلفن ساکن', render: (r) => <span className="ltr">{displayPhone(r.resident_phone) || '—'}</span> },
               { key: 'owner_name', label: 'نام مالک' }, { key: 'debt', label: 'بدهی باز شارژ', render: (r) => moneyCell(r.debt || 0) },
             ]}
             toolbarExtra={<ExportButton filename="owner-residents-report.csv" rows={repResQ.items} columns={[{ key: 'title', label: 'واحد' }, { key: 'resident_name', label: 'ساکن' }, { key: 'debt', label: 'بدهی' }]} />}

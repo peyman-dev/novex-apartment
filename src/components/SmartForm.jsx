@@ -6,7 +6,7 @@ import { useToast } from '../design-system/toast.jsx';
 import { operationMap } from '../api/client.js';
 import { useData } from '../contexts/DataContext.jsx';
 import { EntitySelect } from './EntitySelect.jsx';
-import { isValidIranMobile, normalizePhone, toEnglishDigits } from '../utils/format.js';
+import { isValidIranMobile, normalizePhone, toEnglishDigits, displayPhone } from '../utils/format.js';
 import { fieldLabel } from '../utils/labels.js';
 
 function defaultValue(field, initial) {
@@ -75,10 +75,11 @@ export function SmartForm({
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [focusedPhone, setFocusedPhone] = useState(null);
   const serializedInitial = JSON.stringify(initialValues || {});
 
   useEffect(() => {
-    setValues(makeInit()); setErrors({}); setServerError('');
+    setValues(makeInit()); setErrors({}); setServerError(''); setFocusedPhone(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serializedInitial]);
 
@@ -198,8 +199,9 @@ export function SmartForm({
       return <Input {...common} type="number" step={f.step || 'any'} min={f.min} max={f.max} value={values[f.name]} onChange={(e) => onChange(e.target.value === '' ? '' : e.target.value)} suffix={f.suffix} />;
     }
     if (f.type === 'password') return <Input {...common} type="password" autoComplete={f.autoComplete || 'new-password'} onChange={(e) => onChange(e.target.value)} ltr={f.ltr !== false} icon={f.icon} />;
+    const isPhone = f.type === 'phone' || Boolean(f.phone);
     return (
-      <Input {...common} type={f.type === 'phone' ? 'tel' : f.type || 'text'} inputMode={f.inputMode || (f.type === 'phone' ? 'tel' : undefined)} dir={f.ltr ? 'ltr' : undefined} ltr={f.ltr} min={f.min} max={f.max} step={f.step} maxLength={f.maxLength} value={values[f.name]} onChange={(e) => onChange(e.target.value)} icon={f.icon} suffix={f.suffix} autoComplete={f.autoComplete} />
+      <Input {...common} type={f.type === 'phone' ? 'tel' : f.type || 'text'} inputMode={f.inputMode || (f.type === 'phone' ? 'tel' : undefined)} dir={f.ltr ? 'ltr' : undefined} ltr={f.ltr} min={f.min} max={f.max} step={f.step} maxLength={f.maxLength} value={isPhone && focusedPhone !== f.name ? displayPhone(values[f.name]) : values[f.name]} onChange={(e) => onChange(e.target.value)} onFocus={isPhone ? () => setFocusedPhone(f.name) : undefined} onBlur={isPhone ? () => setFocusedPhone(null) : undefined} icon={f.icon} suffix={f.suffix} autoComplete={f.autoComplete} />
     );
   };
 

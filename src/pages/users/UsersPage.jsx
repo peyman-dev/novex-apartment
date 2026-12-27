@@ -9,7 +9,7 @@ import { CrudSection } from '../../components/CrudSection.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
 import { roleLabel } from '../../utils/labels.js';
-import { personName } from '../../utils/format.js';
+import { personName, displayPhone } from '../../utils/format.js';
 
 export default function UsersPage() {
   const [tab, setTab] = useState('assign');
@@ -69,7 +69,7 @@ function UserRoleAssignment() {
                 <Avatar name={personName(m, 'کاربر')} />
                 <div>
                   <div className="fw-800">{personName(m, 'کاربر')}</div>
-                  <div className="muted small ltr">{m.phone_number}</div>
+                  <div className="muted small ltr">{displayPhone(m.phone_number) || '—'}</div>
                 </div>
               </div>
               <Button size="sm" variant="soft" icon={Shield} onClick={() => setSelectedUser(m)}>نقش‌ها</Button>
@@ -78,7 +78,7 @@ function UserRoleAssignment() {
         </div>
       </SectionCard>
 
-      <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title={`مدیریت نقش‌های ${selectedUser?.name || ''}`} >
+      <Modal open={Boolean(selectedUser)} onClose={() => setSelectedUser(null)} title={`مدیریت نقش‌های ${selectedUser ? personName(selectedUser, 'کاربر') : ''}`} >
         {selectedUser && <UserRolesBox uid={selectedUser.id} />}
       </Modal>
 

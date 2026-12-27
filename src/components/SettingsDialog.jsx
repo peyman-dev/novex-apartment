@@ -11,7 +11,7 @@ import { SmartForm } from './SmartForm.jsx';
 import { useToast } from '../design-system/toast.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useData, useQuery } from '../contexts/DataContext.jsx';
-import { fileToDataUrl, toPersianDigits, personName } from '../utils/format.js';
+import { fileToDataUrl, toPersianDigits, personName, displayPhone } from '../utils/format.js';
 import { getUiScale, setUiScale, resetUiScale } from '../utils/uiScale.js';
 import { PREFERENCE_ITEMS, roleLabel } from '../utils/labels.js';
 
@@ -95,7 +95,7 @@ function SettingsList({ active, onPick }) {
         <Avatar name={fullName} src={user?.avatar} size="lg" />
         <span className="setdlg-user-copy">
           <strong>{fullName}</strong>
-          <span className="ltr">{user?.phone_number || ''}</span>
+          <span className="ltr">{displayPhone(user?.phone_number)}</span>
         </span>
         <ChevronLeft size={16} className="setdlg-user-chevron" />
       </button>
@@ -168,7 +168,7 @@ function AccountTab() {
         </div>
         <div className="setdlg-avatar-copy">
           <strong>{personName(p, 'کاربر پارتمان')}</strong>
-          <span className="ltr">{p.phone_number || '—'}</span>
+          <span className="ltr">{displayPhone(p.phone_number) || '—'}</span>
           {avatarBusy && <Badge tone="amber">در حال آپلود تصویر...</Badge>}
         </div>
       </div>

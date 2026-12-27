@@ -10,7 +10,7 @@ import { useQuery, useData } from '../contexts/DataContext.jsx';
 import { Avatar, Button, IconButton, RoleBadge, Badge, EmptyState } from '../design-system/primitives.jsx';
 import { Modal, Drawer, Dropdown } from '../design-system/overlays.jsx';
 import { useToast } from '../design-system/toast.jsx';
-import { formatNumber, toPersianDigits, itemTitle, personName } from '../utils/format.js';
+import { formatNumber, toPersianDigits, itemTitle, personName, displayPhone } from '../utils/format.js';
 import { roleLabel } from '../utils/labels.js';
 import { useDebounced } from '../hooks/useDebounced.js';
 
@@ -156,7 +156,7 @@ function SidebarInner({ effectiveRole, onNavigate, notifCount }) {
           <Avatar name={personName(user, 'کاربر پارتمان')} src={user?.avatar} size="sm" status />
           <div className="sidebar-user-info">
             <div className="sidebar-user-name">{personName(user, 'کاربر پارتمان')}</div>
-            <div className="sidebar-user-role">{user?.phone_number || roleLabel(effectiveRole)}</div>
+            <div className="sidebar-user-role">{displayPhone(user?.phone_number) || roleLabel(effectiveRole)}</div>
           </div>
           <ChevronLeft size={16} className="muted" style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')} />
         </div>

@@ -214,11 +214,16 @@ export function cleanDisplayText(value, fallback = '') {
   return /^(?:null|undefined)(?:\s+(?:null|undefined))*$/i.test(text) ? fallback : text;
 }
 
+export function displayPhone(value, fallback = '') {
+  const text = cleanDisplayText(value, fallback);
+  return text.replace(/09120000000|۰۹۱۲۰۰۰۰۰۰۰/g, '۰۹•••••••••');
+}
+
 export function personName(item, fallback = 'کاربر') {
   if (!item || typeof item !== 'object') return cleanDisplayText(item, fallback);
   const explicit = cleanDisplayText(item.full_name, '') || cleanDisplayText(item.name, '');
   const parts = [item.first_name, item.last_name].map((part) => cleanDisplayText(part, '')).filter(Boolean);
-  return explicit || parts.join(' ') || cleanDisplayText(item.phone_number || item.phone, '') || fallback;
+  return explicit || parts.join(' ') || displayPhone(item.phone_number || item.phone, '') || fallback;
 }
 
 export function itemTitle(item, fallback = 'بدون عنوان') {

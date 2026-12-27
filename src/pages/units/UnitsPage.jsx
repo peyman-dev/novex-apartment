@@ -14,7 +14,7 @@ import { CrudSection } from '../../components/CrudSection.jsx';
 import { EntitySelect } from '../../components/EntitySelect.jsx';
 import { statusLabel, fieldLabel } from '../../utils/labels.js';
 import { UNIT_STATUS_OPTS, ROLE_OPTS } from '../../utils/options.js';
-import { formatNumber, toPersianDigits, matchesQuery } from '../../utils/format.js';
+import { formatNumber, toPersianDigits, matchesQuery, displayPhone } from '../../utils/format.js';
 
 export default function UnitsPage() {
   const navigate = useNavigate();
@@ -52,8 +52,8 @@ export default function UnitsPage() {
         <div><div className="fw-800">{u.title || u.unit_title || `واحد ${u.code}`}</div><div className="muted small">طبقه {toPersianDigits(u.floor ?? 0)} {u.area_sqm ? `• ${toPersianDigits(u.area_sqm)} متر` : ''}</div></div>
       </div>
     ) },
-    { key: 'owner_name', label: 'مالک', render: (u) => <div><div className="fs-13">{u.owner_name || '—'}</div><div className="muted small ltr">{u.owner_phone || ''}</div></div> },
-    { key: 'resident_name', label: 'ساکن', render: (u) => u.status === 'vacant' ? <Badge tone="gray">خالی</Badge> : <div><div className="fs-13">{u.resident_name || '—'}</div><div className="muted small ltr">{u.resident_phone || ''}</div></div> },
+    { key: 'owner_name', label: 'مالک', render: (u) => <div><div className="fs-13">{u.owner_name || '—'}</div><div className="muted small ltr">{displayPhone(u.owner_phone)}</div></div> },
+    { key: 'resident_name', label: 'ساکن', render: (u) => u.status === 'vacant' ? <Badge tone="gray">خالی</Badge> : <div><div className="fs-13">{u.resident_name || '—'}</div><div className="muted small ltr">{displayPhone(u.resident_phone)}</div></div> },
     { key: 'status', label: 'وضعیت', render: (u) => <StatusBadge status={u.status} label={statusLabel(u.status)} /> },
     { key: 'actions', label: 'عملیات', render: (u) => (
       <div className="row gap-6" onClick={(e) => e.stopPropagation()}>

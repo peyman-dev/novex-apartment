@@ -7,7 +7,7 @@ import { useConfirm } from '../../design-system/overlays.jsx';
 import { PageHeader, SectionCard, StatCard, Button, Badge, Avatar, Alert, DetailGrid } from '../../design-system/primitives.jsx';
 import { DataTable } from '../../design-system/data.jsx';
 import { Input } from '../../design-system/form.jsx';
-import { toPersianDigits, personName } from '../../utils/format.js';
+import { toPersianDigits, personName, displayPhone } from '../../utils/format.js';
 import { roleLabel, statusLabel } from '../../utils/labels.js';
 
 export default function AdminPage() {
@@ -121,7 +121,7 @@ function AdminContent() {
             onRowClick={(u) => setUserDetail(u)}
             columns={[
               { key: 'full_name', label: 'کاربر', render: (u) => <div className="row gap-10"><Avatar name={personName(u, 'کاربر')} size="sm" /><span className="fw-700">{personName(u, 'کاربر')}</span></div> },
-              { key: 'phone_number', label: 'شماره همراه', render: (u) => <span className="ltr">{u.phone_number}</span> },
+              { key: 'phone_number', label: 'شماره همراه', render: (u) => <span className="ltr">{displayPhone(u.phone_number) || '—'}</span> },
               { key: 'role', label: 'نقش فعلی', render: (u) => <Badge tone={u.role === 'super_admin' ? 'dark' : 'blue'}>{u.role === 'super_admin' ? 'مدیر کل' : roleLabel(u.role)}</Badge> },
               { key: 'actions', label: 'مدیریت نقش مدیر کل', render: (u) => (
                 <div className="row gap-6" onClick={(e) => e.stopPropagation()}>

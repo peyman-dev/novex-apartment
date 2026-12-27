@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { Loader2, AlertCircle, Inbox, Lock, SearchX, RefreshCw, ChevronLeft } from 'lucide-react';
-import { initials, formatMoney, formatNumber, formatDateTime, toPersianDigits, isUuid, cleanDisplayText } from '../utils/format.js';
+import { initials, formatMoney, formatNumber, formatDateTime, toPersianDigits, isUuid, cleanDisplayText, displayPhone } from '../utils/format.js';
 import { fieldLabel, roleLabel } from '../utils/labels.js';
 import { valueLabel } from '../utils/options.js';
 
@@ -214,6 +214,7 @@ function formatCell(value, key = '') {
   if (typeof value === 'string' && /^(?:null|undefined)(?:\s+(?:null|undefined))*$/i.test(value.trim())) return '—';
   if (typeof value === 'boolean') return value ? 'بله' : 'خیر';
   if (/(^|_)status_code$/.test(key)) return '—';
+  if (/(^|_)(phone|mobile|phone_number)$/.test(key)) return displayPhone(value) || '—';
   if (typeof value === 'number') return formatNumber(value);
   if (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value) && /(^|_)(amount|balance|total_amount|opening_balance|cost|fee|fee_amount|price|value|amount_paid|monthly_charge|collected_amount|income_total|expense_total|total_charge|late_penalty_fixed_amount)$/.test(key)) return formatNumber(value);
   if (isUuid(value)) return '—';

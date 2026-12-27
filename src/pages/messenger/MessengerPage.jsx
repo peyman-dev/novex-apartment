@@ -13,7 +13,7 @@ import { SearchInput } from '../../design-system/form.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
-import { formatDateTime, toPersianDigits, personName, itemTitle } from '../../utils/format.js';
+import { formatDateTime, toPersianDigits, personName, itemTitle, displayPhone } from '../../utils/format.js';
 
 export default function MessengerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -402,7 +402,7 @@ function NewPrivateModal({ open, onClose, onDone }) {
               <Avatar name={personName(m, 'همسایه')} size="sm" />
               <div>
                 <div className="fw-700 fs-13">{personName(m, 'همسایه')}</div>
-                <div className="muted small ltr">{m.phone_number}</div>
+                <div className="muted small ltr">{displayPhone(m.phone_number) || '—'}</div>
               </div>
             </div>
             <Button size="sm" variant="soft" loading={busyId === m.id} onClick={() => start(m.id)}>گفتگو</Button>

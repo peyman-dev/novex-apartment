@@ -6,7 +6,7 @@ import { useQuery, useList } from '../../contexts/DataContext.jsx';
 import { FilterToolbar, SegmentedControl } from '../../design-system/data.jsx';
 import { DataTable } from '../../design-system/data.jsx';
 import { FormModal, moneyCell, dateCell, BarsChart } from '../../components/common.jsx';
-import { formatMoney, toPersianDigits } from '../../utils/format.js';
+import { formatMoney, toPersianDigits, displayPhone } from '../../utils/format.js';
 import { WALLET_TYPES, statusLabel } from '../../utils/labels.js';
 import { exec } from '../../api/client.js';
 
@@ -70,7 +70,7 @@ export default function WalletPage() {
           {(recipientsQ.items || []).map((r, i) => (
             <button key={i} type="button" className="card" style={{ padding: '10px 14px', borderRadius: 14, cursor: 'pointer' }} onClick={() => setAction({ mode: 'transfer', phone: r.target_phone || r.phone })}>
               <div className="fw-700 fs-13">{r.name}</div>
-              <div className="muted small ltr">{r.phone}</div>
+              <div className="muted small ltr">{displayPhone(r.phone) || '—'}</div>
             </button>
           ))}
         </div>

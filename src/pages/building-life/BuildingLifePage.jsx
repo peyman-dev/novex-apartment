@@ -6,7 +6,7 @@ import { Modal } from '../../design-system/overlays.jsx';
 import { useList } from '../../contexts/DataContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, dateCell, moneyCell } from '../../components/common.jsx';
-import { toPersianDigits, formatDate } from '../../utils/format.js';
+import { toPersianDigits, formatDate, displayPhone } from '../../utils/format.js';
 import { METER_TYPE_OPTS, SHIFT_OPTS, valueLabel } from '../../utils/options.js';
 import { statusLabel } from '../../utils/labels.js';
 
@@ -104,7 +104,7 @@ export default function BuildingLifePage() {
           columns={[
             { key: 'full_name', label: 'نام و نام خانوادگی', render: (s) => <span className="fw-700">{s.full_name}</span> },
             { key: 'role', label: 'سمت', render: (s) => <Badge tone="blue">{s.role ? valueLabel(s.role) : 'خدمات'}</Badge> },
-            { key: 'phone', label: 'شماره تماس', render: (s) => <span className="ltr">{s.phone || '—'}</span> },
+            { key: 'phone', label: 'شماره تماس', render: (s) => <span className="ltr">{displayPhone(s.phone) || '—'}</span> },
             { key: 'shift', label: 'شیفت کاری', render: (s) => valueLabel(s.shift) },
             { key: 'status', label: 'وضعیت', render: (s) => <Badge tone={s.status !== 'inactive' && s.status !== 'on_leave' ? 'mint' : 'amber'}>{s.status === 'on_leave' ? 'مرخصی' : 'در خدمت'}</Badge> },
           ]}

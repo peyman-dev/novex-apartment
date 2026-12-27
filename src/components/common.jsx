@@ -8,7 +8,7 @@ import { Button, StatusBadge, Badge, ProgressBar, Skeleton, EmptyState, ErrorSta
 import { useToast } from '../design-system/toast.jsx';
 import { SmartForm } from './SmartForm.jsx';
 import { useData } from '../contexts/DataContext.jsx';
-import { formatMoney, formatDate, formatDateTime, formatNumber, toPersianDigits, cleanDisplayText, isUuid } from '../utils/format.js';
+import { formatMoney, formatDate, formatDateTime, formatNumber, toPersianDigits, cleanDisplayText, isUuid, displayPhone } from '../utils/format.js';
 import { fieldLabel, statusLabel } from '../utils/labels.js';
 import { valueLabel } from '../utils/options.js';
 
@@ -85,6 +85,7 @@ export function InfoFields({ items = [], data = {}, columns }) {
         if (typeof val === 'string') {
           const cleaned = cleanDisplayText(val, '');
           if (!cleaned || isUuid(cleaned) || /(^|_)status_code$/.test(it.key || '')) val = undefined;
+          else if (/(^|_)(phone|mobile|phone_number)$/.test(it.key || '')) val = displayPhone(cleaned) || undefined;
           else if (it.badge !== 'status' && it.badge !== 'value' && /(^|_)(status|state|role|priority|type|kind|direction|method|channel|audience|payer|shift|frequency|entry)$/.test(it.key || '')) val = valueLabel(cleaned);
           else val = cleaned;
         }

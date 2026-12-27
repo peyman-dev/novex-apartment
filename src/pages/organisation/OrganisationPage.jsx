@@ -11,7 +11,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
-import { toPersianDigits } from '../../utils/format.js';
+import { toPersianDigits, displayPhone } from '../../utils/format.js';
 import { valueLabel } from '../../utils/options.js';
 
 export default function OrganisationPage() {
@@ -45,7 +45,7 @@ export default function OrganisationPage() {
           columns={[
             { key: 'name', label: 'نام مرجع / واحد', render: (e) => <div className="row gap-10"><span className="badge badge-red"><Siren size={16} /></span><span className="fw-800">{e.name}</span></div> },
             { key: 'role', label: 'حوزه خدمت', render: (e) => <Badge tone="red">{e.role ? valueLabel(e.role) : 'اضطراری'}</Badge> },
-            { key: 'phone', label: 'شماره تماس', render: (e) => <a className="btn btn-soft btn-sm ltr" href={`tel:${e.phone}`}>{e.phone}</a> },
+            { key: 'phone', label: 'شماره تماس', render: (e) => <a className="btn btn-soft btn-sm ltr" href={`tel:${e.phone}`}>{displayPhone(e.phone) || '—'}</a> },
             { key: 'is_24h', label: 'ساعات پاسخگویی', render: (e) => e.is_24h ? <Badge tone="mint">۲۴ ساعته</Badge> : <Badge tone="gray">ساعات اداری</Badge> },
             { key: 'address', label: 'نشانی', render: (e) => e.address || '—' },
           ]}
@@ -165,7 +165,7 @@ function BoardTab() {
         { key: 'full_name', label: 'عضو هیئت‌مدیره', render: (b) => <div className="row gap-10"><Avatar name={b.full_name} size="sm" /><span className="fw-800">{b.full_name}</span></div> },
         { key: 'seat', label: 'سمت و صندلی در هیئت‌مدیره', render: (b) => <Badge tone="purple">{b.seat || 'عضو'}</Badge> },
         { key: 'role', label: 'نقش پایه', render: (b) => valueLabel(b.role) },
-        { key: 'phone', label: 'شماره تماس', render: (b) => <span className="ltr">{b.phone}</span> },
+        { key: 'phone', label: 'شماره تماس', render: (b) => <span className="ltr">{displayPhone(b.phone) || '—'}</span> },
         { key: 'sort_order', label: 'اولویت', render: (b) => toPersianDigits(b.sort_order || 1) },
         { key: 'can_manage', label: 'دسترسی مدیریتی', render: (b) => b.can_manage ? <Badge tone="mint">مجاز</Badge> : <Badge tone="gray">خیر</Badge> },
       ]}
