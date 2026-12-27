@@ -193,7 +193,7 @@ function BulletinsTab() {
       columns={[
         { key: 'title', label: 'عنوان اطلاعیه', render: (b) => (
           <div>
-            <div className="row gap-6 fw-800">{b.is_pinned && <Pin size={14} color="#4e63f5" />}<span>{b.title}</span></div>
+            <div className="row gap-6 fw-800">{b.is_pinned && <Pin size={14} color="var(--primary)" />}<span>{b.title}</span></div>
             <div className="muted small mt-4" style={{ maxWidth: 420, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.body}</div>
           </div>
         ) },

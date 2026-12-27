@@ -6,8 +6,11 @@ import { useToast } from '../design-system/toast.jsx';
 import { operationMap } from '../api/client.js';
 import { useData } from '../contexts/DataContext.jsx';
 import { EntitySelect } from './EntitySelect.jsx';
-import { isValidIranMobile, normalizePhone, toEnglishDigits } from '../utils/format.js';
+import { isValidIranMobile, normalizePhone, toEnglishDigits, cleanMoneyString, moneyToApiNumber, compareMoney } from '../utils/format.js';
+import { MoneyInput } from '../design-system/business.jsx';
 import { fieldLabel } from '../utils/labels.js';
+
+export { cleanMoneyString };
 
 function defaultValue(field, initial) {
   if (initial[field.name] !== undefined && initial[field.name] !== null) return initial[field.name];
@@ -16,11 +19,6 @@ function defaultValue(field, initial) {
   if (field.type === 'entityCombo') return field.multiple === false ? '' : [];
   if (field.type === 'tags' || field.type === 'multi' || field.type === 'entityMulti' || field.type === 'files') return [];
   return '';
-}
-
-export function cleanMoneyString(value) {
-  if (value === undefined || value === null || value === '') return '';
-  return toEnglishDigits(String(value)).replace(/[^\d.]/g, '');
 }
 
 export function prepareValuesForOp(operation, values) {
@@ -34,12 +32,16 @@ export function prepareValuesForOp(operation, values) {
     let v = values[k];
     if (v === '' && !(schema.type === 'string' && !schema.format && ['description', 'note', 'body'].includes(k))) continue;
     if (schema.type === 'number') {
-      const n = Number(toEnglishDigits(v));
-      if (!Number.isFinite(n)) continue;
-      v = n;
+      // Numeric API types are serialized only after a lossless round-trip check.
+      v = moneyToApiNumber(v);
     } else if (schema.type === 'string') {
       if (schema.format === 'date' && typeof v === 'string' && v.includes('T')) v = v.slice(0, 10);
+      else if (schema.format === 'date-time' && v instanceof Date && !Number.isNaN(v.getTime())) v = v.toISOString();
       else if (schema.format === 'date-time' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) v = `${v}T09:00:00.000Z`;
+      else if (schema.format === 'date-time' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(v)) {
+        const localDate = new Date(v);
+        if (!Number.isNaN(localDate.getTime())) v = localDate.toISOString();
+      }
       v = typeof v === 'string' ? v : String(v);
     } else if (schema.type === 'array') {
       v = Array.isArray(v) ? v.map((x) => String(x)) : String(v).split(/[,،\n]/).map((s) => s.trim()).filter(Boolean);
@@ -103,10 +105,14 @@ export function SmartForm({
         else values[f.name] = val;
       } else if (!empty && f.minLength && String(v).length < f.minLength) next[f.name] = `${label} باید حداقل ${f.minLength} کاراکتر باشد.`;
       else if (!empty && (f.type === 'number' || f.type === 'money')) {
-        const n = Number(cleanMoneyString(v));
-        if (Number.isNaN(n)) next[f.name] = `${label} باید عدد معتبر باشد.`;
-        else if (f.min !== undefined && n < Number(f.min)) next[f.name] = `${label} نمی‌تواند کمتر از ${f.min} باشد.`;
-        else if (f.max !== undefined && n > Number(f.max)) next[f.name] = `${label} نمی‌تواند بیشتر از ${f.max} باشد.`;
+        try {
+          const raw = f.type === 'money' ? cleanMoneyString(v, f.precision ?? 2) : toEnglishDigits(v);
+          moneyToApiNumber(raw);
+          if (f.min !== undefined && compareMoney(raw, f.min) < 0) next[f.name] = `${label} نمی‌تواند کمتر از ${f.min} باشد.`;
+          else if (f.max !== undefined && compareMoney(raw, f.max) > 0) next[f.name] = `${label} نمی‌تواند بیشتر از ${f.max} باشد.`;
+        } catch {
+          next[f.name] = `${label} باید عدد معتبر و با دقت قابل ارسال باشد.`;
+        }
       }
       if (!next[f.name] && f.validate) {
         const msg = f.validate(v, values);
@@ -122,7 +128,10 @@ export function SmartForm({
     return true;
   };
 
-  function fieldRequiredBySchema(name) { return false; }
+  function fieldRequiredBySchema(name) {
+    const required = operationMap[operation]?.body?.json?.required;
+    return Array.isArray(required) && required.includes(name);
+  }
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
@@ -164,7 +173,7 @@ export function SmartForm({
       name: f.name,
       value: values[f.name],
       label: f.label,
-      required: f.required,
+      required: f.required || fieldRequiredBySchema(f.name),
       hint: f.hint,
       error: errors[f.name],
       disabled: f.disabled || (typeof f.readOnly === 'function' ? f.readOnly(values) : f.readOnly) || submitting,
@@ -174,25 +183,23 @@ export function SmartForm({
     const onChange = (v) => setField(f.name, v);
     if (f.type === 'textarea') return <Textarea {...common} rows={f.rows || 4} onChange={(e) => onChange(e.target.value)} maxLength={f.maxLength} />;
     if (f.type === 'select') return <Select {...common} options={f.options || []} onChange={onChange} allowEmpty={f.allowEmpty !== false} ltr={f.ltr} />;
-    if (f.type === 'radio') return <div className={spanClass(f)} key={f.name}><RadioGroup label={f.label} options={f.options || []} value={values[f.name]} onChange={onChange} error={errors[f.name]} /></div>;
-    if (f.type === 'switch') return <div className={`${spanClass(f)} field-switch-wrap`} key={f.name}><Switch label={f.label} description={f.hint || f.description} checked={Boolean(values[f.name])} onChange={onChange} disabled={common.disabled} />{errors[f.name] && <div className="field-error">{errors[f.name]}</div>}</div>;
-    if (f.type === 'checkbox') return <div className={spanClass(f)} key={f.name}><Checkbox label={f.label} description={f.description || f.hint} checked={Boolean(values[f.name])} onChange={onChange} disabled={common.disabled} />{errors[f.name] && <div className="field-error">{errors[f.name]}</div>}</div>;
-    if (f.type === 'date') return <DatePicker {...common} onChange={onChange} />;
-    if (f.type === 'datetime') return <DatePicker {...common} withTime onChange={onChange} />;
+    if (f.type === 'radio') return <div className={spanClass(f)} key={f.name}><RadioGroup label={f.label} options={f.options || []} value={values[f.name]} onChange={onChange} error={errors[f.name]} hint={f.hint} required={common.required} name={f.name} disabled={common.disabled} /></div>;
+    if (f.type === 'switch') return <div className={`${spanClass(f)} field-switch-wrap`} key={f.name}><Switch label={f.label} description={f.description} hint={f.hint} error={errors[f.name]} required={common.required} name={f.name} checked={Boolean(values[f.name])} onChange={onChange} disabled={common.disabled} /></div>;
+    if (f.type === 'checkbox') return <div className={spanClass(f)} key={f.name}><Checkbox label={f.label} description={f.description} hint={f.hint} error={errors[f.name]} required={common.required} name={f.name} checked={Boolean(values[f.name])} onChange={onChange} disabled={common.disabled} /></div>;
+    if (f.type === 'date') return <DatePicker {...common} min={f.min} max={f.max} initialCalendar={f.initialCalendar} onChange={onChange} />;
+    if (f.type === 'datetime') return <DatePicker {...common} min={f.min} max={f.max} initialCalendar={f.initialCalendar} withTime onChange={onChange} />;
     if (f.type === 'tags') return <TagsInput {...common} onChange={onChange} suggestions={f.suggestions} placeholder={f.placeholder || 'گزینه را بنویسید و Enter بزنید'} />;
     if (f.type === 'multi') return <MultiSelect {...common} options={f.options || []} onChange={onChange} />;
     if (f.type === 'entity' || f.type === 'entityMulti' || f.type === 'entityCombo') {
       const isMulti = f.type === 'entityMulti' || (f.type === 'entityCombo' ? f.multiple !== false : Boolean(f.multiple));
-      return <EntitySelect entity={f.entity || 'units'} multiple={isMulti} combo={Boolean(f.combo || f.type === 'entityCombo')} extraOptions={f.extraOptions || []} label={f.label} required={f.required} value={values[f.name]} onChange={onChange} placeholder={f.placeholder} hint={f.hint} error={errors[f.name]} className={spanClass(f)} disabled={common.disabled} />;
+      return <EntitySelect entity={f.entity || 'units'} multiple={isMulti} combo={Boolean(f.combo || f.type === 'entityCombo')} extraOptions={f.extraOptions || []} label={f.label} required={common.required} name={f.name} value={values[f.name]} onChange={onChange} placeholder={f.placeholder} hint={f.hint} error={errors[f.name]} className={spanClass(f)} disabled={common.disabled} />;
     }
     if (f.type === 'combo' || f.type === 'combobox') {
       const m = f.multiple !== false;
-      return <ComboBox label={f.label} required={f.required} hint={f.hint} error={errors[f.name]} options={f.options || []} multiple={m} value={values[f.name] ?? (m ? [] : '')} onChange={onChange} placeholder={f.placeholder} className={spanClass(f)} disabled={common.disabled} />;
+      return <ComboBox label={f.label} required={common.required} hint={f.hint} error={errors[f.name]} options={f.options || []} multiple={m} value={values[f.name] ?? (m ? [] : '')} onChange={onChange} placeholder={f.placeholder} className={spanClass(f)} disabled={common.disabled} name={f.name} />;
     }
     if (f.type === 'money') {
-      const raw = String(values[f.name] ?? '');
-      const preview = raw && Number(toEnglishDigits(raw)) ? new Intl.NumberFormat('fa-IR').format(Number(toEnglishDigits(raw))) : '';
-      return <Input {...common} type="text" inputMode="numeric" suffix={f.suffix || 'ریال'} value={raw} onChange={(e) => onChange(cleanMoneyString(e.target.value))} hint={f.hint || (preview ? `مبلغ: ${preview} ریال` : undefined)} ltr />;
+      return <MoneyInput {...common} currency={f.currency || 'IRR'} precision={f.precision ?? 2} suffix={f.suffix} hint={f.hint} onChange={onChange} />;
     }
     if (f.type === 'number') {
       return <Input {...common} type="number" step={f.step || 'any'} min={f.min} max={f.max} value={values[f.name]} onChange={(e) => onChange(e.target.value === '' ? '' : e.target.value)} suffix={f.suffix} />;

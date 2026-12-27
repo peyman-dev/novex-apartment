@@ -5,7 +5,7 @@ import { DataTable, ExportButton } from '../../design-system/data.jsx';
 import { useQuery } from '../../contexts/DataContext.jsx';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { BarsChart, DonutChart } from '../../components/common.jsx';
-import { formatMoney, formatNumber, toPersianDigits } from '../../utils/format.js';
+import { formatMoney, toPersianDigits, compareMoney, divideMoney, multiplyMoney, sumMoney, negateMoney } from '../../utils/format.js';
 
 export default function ReportsPage() {
   const finQ = useQuery('getreports_financial');
@@ -26,7 +26,7 @@ export default function ReportsPage() {
       <div className="grid-4 gap-16">
         <StatCard icon={TrendingUp} label="مجموع درآمد ثبت‌شده" value={formatMoney(fin.income_total || 0)} meta="از گزارش مالی رسمی" tone="mint" />
         <StatCard icon={Wallet} label="مجموع هزینه‌های دوره" value={formatMoney(fin.expense_total || 0)} meta="هزینه‌های ثبت‌شده در سامانه" tone="amber" />
-        <StatCard icon={Wallet} label="نرخ وصول شارژ" value={`${toPersianDigits(Math.round(((fin.collected_total || 0) / Math.max(fin.total_charge || 1, 1)) * 100))}٪`} meta={`وصولی: ${formatMoney(fin.collected_total || 0)}`} tone="blue" />
+        <StatCard icon={Wallet} label="نرخ وصول شارژ" value={`${toPersianDigits(collectionRate(fin))}٪`} meta={`وصولی: ${formatMoney(fin.collected_total || 0)}`} tone="blue" />
         <StatCard icon={Building} label="نرخ اشغال ساختمان" value={`${toPersianDigits(occ.occupancy_rate || 0)}٪`} meta={`${toPersianDigits(occ.occupied_units || 0)} واحد مسکون از ${toPersianDigits(occ.total_units || 0)} واحد`} tone="purple" />
       </div>
 
@@ -40,8 +40,8 @@ export default function ReportsPage() {
           <BarsChart
             data={fin.monthly || []}
             suffix=""
-            series={[{ key: 'income', label: 'درآمد', color: '#14a986' }, { key: 'expense', label: 'هزینه', color: '#f5b544' }]}
-            axisFormatter={(v) => `${toPersianDigits(Math.round(v / 1000000))} م`}
+            series={[{ key: 'income', label: 'درآمد', color: 'var(--success)' }, { key: 'expense', label: 'هزینه', color: 'var(--warning)' }]}
+            axisFormatter={(v) => `${toPersianDigits(divideMoney(v, '1000000', 0))} م`}
             valueFormatter={(v) => formatMoney(v)}
             height={275}
           />
@@ -83,10 +83,10 @@ export default function ReportsPage() {
       >
         <div className="grid-2" style={{ alignItems: 'start' }}>
           <BarsChart
-            data={(occ.by_floor || []).map((f) => ({ ...f, vacant: Math.max(0, Number(f.total || 0) - Number(f.occupied || 0)) }))}
+            data={(occ.by_floor || []).map((f) => ({ ...f, vacant: vacantUnits(f) }))}
             suffix=""
             max={undefined}
-            series={[{ key: 'occupied', label: 'واحدهای مستقر', color: '#4e63f5' }, { key: 'vacant', label: 'واحدهای خالی', color: '#f5b544' }]}
+            series={[{ key: 'occupied', label: 'واحدهای مستقر', color: 'var(--primary)' }, { key: 'vacant', label: 'واحدهای خالی', color: 'var(--warning)' }]}
             height={265}
           />
           <DataTable
@@ -95,13 +95,32 @@ export default function ReportsPage() {
               { key: 'label', label: 'طبقه', render: (r) => <b>{r.label}</b> },
               { key: 'total', label: 'کل واحدها', render: (r) => toPersianDigits(r.total || 0) },
               { key: 'occupied', label: 'واحدهای مستقر', render: (r) => toPersianDigits(r.occupied || 0) },
-              { key: 'vacant', label: 'واحدهای خالی', render: (r) => toPersianDigits(Math.max(0, (r.total || 0) - (r.occupied || 0))) },
+                { key: 'vacant', label: 'واحدهای خالی', render: (r) => toPersianDigits(vacantUnits(r)) },
             ]}
           />
         </div>
       </SectionCard>
     </div>
   );
+}
+
+function collectionRate(fin) {
+  try {
+    return compareMoney(fin.total_charge || 0, 0) > 0
+      ? divideMoney(multiplyMoney(fin.collected_total || 0, '100'), fin.total_charge, 0)
+      : '0';
+  } catch {
+    return '0';
+  }
+}
+
+function vacantUnits(row) {
+  try {
+    const vacant = sumMoney([row.total || 0, negateMoney(row.occupied || 0)]);
+    return compareMoney(vacant, 0) > 0 ? vacant : '0';
+  } catch {
+    return '0';
+  }
 }
 
 function moneyPlain(v) { return <span className="fw-700">{formatMoney(v || 0)}</span>; }

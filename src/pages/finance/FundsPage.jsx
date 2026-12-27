@@ -6,7 +6,7 @@ import { useList, useQuery, useData } from '../../contexts/DataContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
-import { formatMoney, toPersianDigits } from '../../utils/format.js';
+import { formatMoney, sumMoney, moneyToApiNumber, toPersianDigits } from '../../utils/format.js';
 import { FUND_TYPE_OPTS, DIRECTION_OPTS } from '../../utils/options.js';
 import { valueLabel } from '../../utils/options.js';
 
@@ -28,7 +28,7 @@ export default function FundsPage() {
   const fundsQ = useList('getfunds', { params: { page: 1, limit: 100 } });
   const summaryQ = useList('getfunds_summary', { params: { page: 1, limit: 100 }, ttl: 15000 });
   const fundList = fundsQ.items.length ? fundsQ.items : summaryQ.items;
-  const totalBalance = fundList.reduce((s, f) => s + Number(f.balance ?? f.opening_balance ?? 0), 0);
+  const totalBalance = sumMoney(fundList.map((f) => f.balance ?? f.opening_balance ?? 0));
 
   return (
     <div className="stack-lg">
@@ -44,7 +44,7 @@ export default function FundsPage() {
       <div className="grid-3">
         <StatCard icon={Landmark} label="کل موجودی صندوق‌ها" value={formatMoney(totalBalance)} meta={`بر اساس ${toPersianDigits(fundList.length)} صندوق ثبت‌شده`} tone="blue" />
         <StatCard icon={PiggyBank} label="صندوق‌های فعال" value={toPersianDigits(fundList.filter((f) => f.is_active !== false).length)} meta="آماده ثبت تراکنش جدید" tone="mint" />
-        <StatCard icon={BookOpen} label="صندوق ذخیره و تعمیرات" value={formatMoney(fundList.filter((f) => f.fund_type === 'reserve').reduce((s, f) => s + Number(f.balance || 0), 0))} meta="موجودی اختصاصی صندوق ذخیره" tone="purple" />
+        <StatCard icon={BookOpen} label="صندوق ذخیره و تعمیرات" value={formatMoney(sumMoney(fundList.filter((f) => f.fund_type === 'reserve').map((f) => f.balance || 0)))} meta="موجودی اختصاصی صندوق ذخیره" tone="purple" />
       </div>
 
       <CrudSection
@@ -93,7 +93,7 @@ export default function FundsPage() {
           { name: 'description', label: 'بابت انتقال', type: 'textarea', rows: 2, full: true, placeholder: 'مثلاً انتقال از صندوق جاری به صندوق ذخیره آسانسور' },
         ]}
         valuesBodyBuilder={(vals) => ({
-          amount: Number(String(vals.amount || '0').replace(/[^\d.]/g, '')) || 0,
+          amount: moneyToApiNumber(vals.amount || 0),
           fund_type: vals.fund_type || fundList[0]?.fund_type || 'operating',
           direction: 'transfer', entry_type: 'transfer_out',
           description: vals.description || 'انتقال بین صندوق‌های ساختمان',

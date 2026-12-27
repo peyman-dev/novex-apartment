@@ -125,7 +125,7 @@ export default function BuildingLifePage() {
           deleteOp="deletedocuments_id" deleteConfirmMessage="این سند به‌صورت کامل حذف شود؟ (حذف قطعی بدون بازگشت)"
           detailFields={[{ key: 'title', label: 'عنوان سند' }, { key: 'category', label: 'دسته' }, { key: 'code', label: 'کد آرشیو' }, { key: 'description', label: 'شرح سند', full: true }, { key: 'note', label: 'یادداشت', full: true }]}
           columns={[
-            { key: 'title', label: 'عنوان سند', render: (d) => <div className="row gap-8"><FileDown size={18} color="#4e63f5" /><span className="fw-700">{d.title}</span></div> },
+            { key: 'title', label: 'عنوان سند', render: (d) => <div className="row gap-8"><FileDown size={18} color="var(--primary)" /><span className="fw-700">{d.title}</span></div> },
             { key: 'category', label: 'دسته‌بندی', render: (d) => <Badge tone="purple">{d.category || 'مدارک'}</Badge> },
             { key: 'description', label: 'خلاصه محتوا', render: (d) => <span className="muted small">{d.description || d.code || '—'}</span> },
             { key: 'created_at', label: 'تاریخ ثبت', render: (d) => dateCell(d.created_at) },

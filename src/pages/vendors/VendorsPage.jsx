@@ -101,7 +101,7 @@ export default function VendorsPage() {
 
               <div className="vendor-address-row">
                 <p className="vendor-address">
-                  <MapPin size={13} style={{ display: 'inline', verticalAlign: 'middle', marginLeft: 4 }} />
+                  <MapPin size={13} style={{ display: 'inline', verticalAlign: 'middle', marginInlineEnd: 4 }} />
                   {v.location || 'نشانی ثبت نشده است'}
                 </p>
                 <button type="button" className="vendor-map-box" title="مشاهده روی نقشه محله" onClick={() => setMapVendor(v)}>
@@ -132,7 +132,7 @@ export default function VendorsPage() {
       <Modal open={Boolean(detailVendor)} onClose={() => setDetailVendor(null)} title={detailVendor?.name || ''} size="sm" description={detailVendor?.category || ''}>
         {detailVendor && (
           <div className="stack">
-            <div className="profile-cover-card" style={{ background: 'linear-gradient(135deg,#eef0ff,#f5fbff)', boxShadow: 'none', padding: 22 }}>
+            <div className="profile-cover-card">
               <div className="row gap-12 center-sm">
                 <span className="mode-option-icon"><Store size={24} /></span>
                 <div>
@@ -157,16 +157,16 @@ export default function VendorsPage() {
 
       <Modal open={Boolean(mapVendor)} onClose={() => setMapVendor(null)} title={`موقعیت مکانی: ${mapVendor?.name || ''}`} size="sm">
         <div className="stack">
-          <div style={{ borderRadius: 22, overflow: 'hidden', background: '#eef1ff', border: '1px solid #dfe4ff', height: 220, position: 'relative' }}>
+          <div style={{ borderRadius: 22, overflow: 'hidden', background: 'var(--primary-soft)', border: '1px solid var(--primary-soft)', height: 220, position: 'relative' }}>
             <svg viewBox="0 0 400 220" width="100%" height="100%" aria-label="نقشه تقریبی محله">
-              <rect width="400" height="220" fill="#eef2ff" />
-              <path d="M0 55 L400 90 M0 165 L400 140 M80 0 L130 220 M270 0 L240 220" stroke="#fff" strokeWidth="22" fill="none" />
-              <path d="M0 55 L400 90 M0 165 L400 140" stroke="#d9defa" strokeWidth="2" strokeDasharray="6 6" fill="none" />
-              <rect x="155" y="80" width="80" height="52" rx="8" fill="#d8defc" />
-              <rect x="50" y="110" width="55" height="40" rx="8" fill="#e3e7ff" />
-              <circle cx="200" cy="105" r="38" fill="rgba(78,99,245,.16)" />
-              <circle cx="200" cy="105" r="21" fill="#4e63f5" />
-              <circle cx="200" cy="105" r="7" fill="#fff" />
+              <rect width="400" height="220" fill="var(--primary-soft)" />
+              <path d="M0 55 L400 90 M0 165 L400 140 M80 0 L130 220 M270 0 L240 220" stroke="var(--white)" strokeWidth="22" fill="none" />
+              <path d="M0 55 L400 90 M0 165 L400 140" stroke="var(--primary-soft)" strokeWidth="2" strokeDasharray="6 6" fill="none" />
+              <rect x="155" y="80" width="80" height="52" rx="8" fill="var(--primary-soft)" />
+              <rect x="50" y="110" width="55" height="40" rx="8" fill="var(--primary-soft)" />
+              <circle cx="200" cy="105" r="38" fill="var(--primary-soft)" />
+              <circle cx="200" cy="105" r="21" fill="var(--primary)" />
+              <circle cx="200" cy="105" r="7" fill="var(--white)" />
             </svg>
           </div>
           <div className="row gap-6 small muted"><MapPin size={15} /> {mapVendor?.location}</div>

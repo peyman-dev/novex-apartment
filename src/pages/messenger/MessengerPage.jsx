@@ -218,7 +218,7 @@ export default function MessengerPage() {
               const last = room.last_message;
               return (
                 <button key={room.id} type="button" className={`room-item ${room.id === activeRoomId ? 'active' : ''}`} onClick={() => selectRoom(room)}>
-                  <Avatar name={room.name || room.title} size="md" color={isGroup ? '#4e63f5' : undefined} />
+                  <Avatar name={room.name || room.title} size="md" color={isGroup ? 'var(--primary)' : undefined} />
                   <div className="room-copy">
                     <div className="room-title">{room.name || room.title}</div>
                     <div className="room-last">{last?.content || (isGroup ? 'گروه همسایگان و اعضای ساختمان' : 'گفتگوی خصوصی یک‌به‌یک')}</div>
@@ -288,7 +288,7 @@ export default function MessengerPage() {
                   return (
                     <div key={m.id} className={`msg-row ${isMine ? 'me' : 'other'}`} onClick={() => selectMode && toggleSelectMsg(m.id)} style={{ cursor: selectMode ? 'pointer' : 'default' }}>
                       {selectMode && (
-                        <span className={`msg-select-check ${checked ? 'checked' : ''}`}>{checked && <Check size={12} color="#fff" style={{ display: 'block', margin: 2 }} />}</span>
+                        <span className={`msg-select-check ${checked ? 'checked' : ''}`}>{checked && <Check size={12} color="var(--white)" style={{ display: 'block', margin: 2 }} />}</span>
                       )}
                       {!isMine && <Avatar name={`${m.sender?.first_name || ''} ${m.sender?.last_name || ''}`} size="xs" />}
                       <div className="msg-bubble">

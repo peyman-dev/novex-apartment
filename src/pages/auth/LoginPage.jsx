@@ -32,6 +32,8 @@ export default function LoginPage() {
   const [mobileSessionType, setMobileSessionType] = useState('mobile'); // mobile | web
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regPassword2, setRegPassword2] = useState('');
   const [regMethod, setRegMethod] = useState('captcha'); // captcha | direct
   const [otpLoginMode, setOtpLoginMode] = useState('login'); // login | register
   const [otpKind, setOtpKind] = useState('session'); // session | generic (for forgot)
@@ -41,6 +43,7 @@ export default function LoginPage() {
 
   const switchTab = (t) => {
     setTab(t); clearMsgs(); setStep(1); setOtp(''); setCaptchaOk(false); setCaptchaToken(null);
+    setRegPassword(''); setRegPassword2('');
   };
 
   const guardPhone = () => {
@@ -123,6 +126,7 @@ export default function LoginPage() {
     if (regMethod === 'direct') {
       if (!firstName.trim() || !lastName.trim()) { setFieldErrors({ first_name: !firstName.trim() ? 'نام را وارد کنید.' : undefined, last_name: !lastName.trim() ? 'نام خانوادگی را وارد کنید.' : undefined }); return; }
       if (regPassword.length < 6) { setFieldErrors({ password: 'رمز عبور باید حداقل ۶ کاراکتر باشد.' }); return; }
+      if (regPassword !== regPassword2) { setFieldErrors({ password2: 'تکرار رمز عبور یکسان نیست.' }); return; }
     }
     run(async () => {
       if (regMethod === 'captcha') {
@@ -191,7 +195,7 @@ export default function LoginPage() {
       <div className="login-form-side">
         <div className="login-logo-row">
           <div className="login-logo-brand">
-            <span className="brand-mark" style={{ width: 44, height: 44, borderRadius: 14 }}><Building2 size={25} /></span>
+            <span className="brand-mark login-brand-mark"><Building2 size={25} /></span>
             <span>پارتمان</span>
           </div>
           <Badge tone={isMock ? 'amber' : 'mint'} dot>{isMock ? 'محیط آزمایشی موقت' : 'متصل به بک‌اند اصلی'}</Badge>
@@ -293,7 +297,8 @@ export default function LoginPage() {
                       <Input label="نام" required value={firstName} onChange={(e) => setFirstName(e.target.value)} error={fieldErrors.first_name} />
                       <Input label="نام خانوادگی" required value={lastName} onChange={(e) => setLastName(e.target.value)} error={fieldErrors.last_name} />
                     </div>
-                    <Input label="رمز عبور (حداقل ۶ کاراکتر)" type="password" required ltr value={regPassword} onChange={(e) => setRegPassword(e.target.value)} error={fieldErrors.password} placeholder="رمز جدید" />
+                    <Input label="رمز عبور (حداقل ۶ کاراکتر)" type="password" required ltr value={regPassword} onChange={(e) => setRegPassword(e.target.value)} error={fieldErrors.password} placeholder="رمز جدید" autoComplete="new-password" />
+                    <Input label="تکرار رمز عبور" type="password" required ltr value={regPassword2} onChange={(e) => setRegPassword2(e.target.value)} error={fieldErrors.password2} placeholder="تکرار رمز جدید" autoComplete="new-password" />
                   </>
                 )}
                 {regMethod === 'captcha' && <CaptchaWidget purpose="signup" onVerifiedChange={(ok, token) => { setCaptchaOk(ok); setCaptchaToken(token); }} />}

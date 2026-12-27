@@ -3,20 +3,29 @@ import { ChevronDown, Search, X, Check, Plus } from 'lucide-react';
 import { cx } from './primitives.jsx';
 import { toEnglishDigits, toPersianDigits } from '../utils/format.js';
 
-export function FormField({ label, required, hint, error, children, className, htmlFor, actions }) {
+export function FormField({ label, required, hint, error, children, className, htmlFor, id, actions }) {
+  const generatedId = useId();
+  const fieldId = htmlFor || id || generatedId;
+  const errorId = `${fieldId}-error`;
+  const hintId = `${fieldId}-hint`;
+  const labelId = htmlFor ? undefined : `${fieldId}-label`;
   return (
     <div className={cx('form-field', error && 'has-error', className)}>
       {(label || actions) && (
         <div className="field-label-row">
-          {label && <label className="field-label" htmlFor={htmlFor}>{label}{required && <span className="required-star"> *</span>}</label>}
+          {label && <label id={labelId} className="field-label" htmlFor={htmlFor}>{label}{required && <span className="required-star" aria-hidden="true"> *</span>}</label>}
           {actions}
         </div>
       )}
       {children}
-      {error && <div className="field-error" role="alert">{error}</div>}
-      {!error && hint && <div className="field-hint">{hint}</div>}
+      {error && <div id={errorId} className="field-error" role="alert">{error}</div>}
+      {!error && hint && <div id={hintId} className="field-hint">{hint}</div>}
     </div>
   );
+}
+
+export function describedBy(id, error, hint) {
+  return error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 }
 
 export function Input({ label, required, hint, error, prefix, suffix, icon: Icon, className, inputClassName, ltr = false, ...props }) {
@@ -24,9 +33,9 @@ export function Input({ label, required, hint, error, prefix, suffix, icon: Icon
   return (
     <FormField label={label} required={required} hint={hint} error={error} className={className} htmlFor={id}>
       <div className={cx('input-shell', (Icon || prefix) && 'has-start', (suffix) && 'has-end', error && 'invalid')}>
-        {Icon && <span className="input-adornment icon-adornment"><Icon size={17} /></span>}
+        {Icon && <span className="input-adornment icon-adornment"><Icon size={17} aria-hidden="true" /></span>}
         {prefix && !Icon && <span className="input-adornment text-adornment">{prefix}</span>}
-        <input id={id} className={cx('input-control', ltr && 'ltr-input', inputClassName)} dir={ltr ? 'ltr' : undefined} aria-invalid={Boolean(error)} {...props} />
+        <input id={id} className={cx('input-control', ltr && 'ltr-input', inputClassName)} dir={ltr ? 'ltr' : undefined} required={required} aria-required={required || undefined} aria-invalid={Boolean(error)} aria-describedby={describedBy(id, error, hint)} {...props} />
         {suffix && <span className="input-end">{suffix}</span>}
       </div>
     </FormField>
@@ -37,7 +46,7 @@ export function Textarea({ label, required, hint, error, rows = 4, className, ..
   const id = useId();
   return (
     <FormField label={label} required={required} hint={hint} error={error} className={className} htmlFor={id}>
-      <textarea id={id} rows={rows} className={cx('textarea-control', error && 'invalid')} aria-invalid={Boolean(error)} {...props} />
+      <textarea id={id} rows={rows} className={cx('textarea-control', error && 'invalid')} required={required} aria-required={required || undefined} aria-invalid={Boolean(error)} aria-describedby={describedBy(id, error, hint)} {...props} />
     </FormField>
   );
 }
@@ -58,7 +67,7 @@ export function Select({ label, required, hint, error, options = [], placeholder
   return (
     <FormField label={label} required={required} hint={hint} error={error} className={className} htmlFor={id}>
       <div className={cx('select-shell', error && 'invalid', disabled && 'disabled')}>
-        <select id={id} value={value === undefined || value === null ? '' : String(value)} onChange={handle} disabled={disabled} className={cx(ltr && 'ltr-input')} {...props}>
+        <select id={id} value={value === undefined || value === null ? '' : String(value)} onChange={handle} disabled={disabled} required={required} aria-required={required || undefined} aria-invalid={Boolean(error)} aria-describedby={describedBy(id, error, hint)} className={cx(ltr && 'ltr-input')} {...props}>
           {allowEmpty && <option value="">{placeholder}</option>}
           {opts.map((o) => <option key={String(o.value)} value={String(o.value)} disabled={o.disabled}>{o.label}</option>)}
         </select>
@@ -68,34 +77,95 @@ export function Select({ label, required, hint, error, options = [], placeholder
   );
 }
 
-export function Checkbox({ label, description, checked, onChange, value, disabled, className }) {
+export function Checkbox({ label, description, checked, onChange, value, disabled, className, required, hint, error, name }) {
+  const id = useId();
+  const descriptionId = description ? `${id}-description` : undefined;
+  const fieldDescription = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <label className={cx('check-row', disabled && 'disabled', className)}>
-      <input type="checkbox" checked={Boolean(checked)} value={value} disabled={disabled} onChange={(e) => onChange?.(e.target.checked, e)} />
-      <span className="custom-check"><Check size={13} /></span>
-      <span className="check-text"><strong>{label}</strong>{description && <small>{description}</small>}</span>
-    </label>
+    <>
+      <label className={cx('check-row', disabled && 'disabled', error && 'has-error', className)} htmlFor={id}>
+        <input
+          id={id}
+          name={name}
+          type="checkbox"
+          checked={Boolean(checked)}
+          value={value}
+          disabled={disabled}
+          required={required}
+          aria-invalid={Boolean(error)}
+          aria-describedby={[descriptionId, fieldDescription].filter(Boolean).join(' ') || undefined}
+          onChange={(event) => onChange?.(event.target.checked, event)}
+        />
+        <span className="custom-check" aria-hidden="true"><Check size={13} /></span>
+        <span className="check-text"><strong>{label}</strong>{description && <small id={descriptionId}>{description}</small>}</span>
+      </label>
+      {error && <div id={`${id}-error`} className="field-error" role="alert">{error}</div>}
+      {!error && hint && <div id={`${id}-hint`} className="field-hint">{hint}</div>}
+    </>
   );
 }
 
-export function Switch({ label, description, checked, onChange, disabled, className }) {
+export function Switch({ label, description, checked, onChange, disabled, className, required, hint, error, name }) {
+  const id = useId();
+  const descriptionId = description ? `${id}-description` : undefined;
+  const fieldDescription = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={cx('switch-row', disabled && 'disabled', className)}>
-      <div className="switch-copy">{(label || description) && <><strong>{label}</strong>{description && <small>{description}</small>}</>}</div>
-      <button type="button" role="switch" aria-checked={Boolean(checked)} aria-label={typeof label === 'string' ? label : 'تغییر وضعیت'} disabled={disabled} className={cx('switch-track', checked && 'on')} onClick={() => onChange?.(!checked)}><span /></button>
-    </div>
+    <>
+      <div className={cx('switch-row', disabled && 'disabled', error && 'has-error', className)}>
+        <div className="switch-copy">{(label || description) && <><strong id={`${id}-label`}>{label}</strong>{description && <small id={descriptionId}>{description}</small>}</>}</div>
+        <button
+          id={id}
+          name={name}
+          type="button"
+          role="switch"
+          aria-checked={Boolean(checked)}
+          aria-labelledby={label ? `${id}-label` : undefined}
+          aria-label={label ? undefined : 'تغییر وضعیت'}
+          aria-describedby={[descriptionId, fieldDescription].filter(Boolean).join(' ') || undefined}
+          aria-required={required || undefined}
+          aria-invalid={Boolean(error)}
+          disabled={disabled}
+          className={cx('switch-track', checked && 'on')}
+          onClick={() => onChange?.(!checked)}
+        ><span aria-hidden="true" /></button>
+      </div>
+      {error && <div id={`${id}-error`} className="field-error" role="alert">{error}</div>}
+      {!error && hint && <div id={`${id}-hint`} className="field-hint">{hint}</div>}
+    </>
   );
 }
 
-export function RadioGroup({ label, options = [], value, onChange, hint, error, className, name }) {
+export function RadioGroup({ label, options = [], value, onChange, hint, error, className, name, required, disabled = false }) {
+  const id = useId();
   const opts = useMemo(() => normalizeOptions(options), [options]);
+  const hasValue = value !== undefined && value !== null && value !== '';
+  const selectedEnabled = hasValue && opts.some((option) => String(option.value) === String(value) && !option.disabled && !disabled);
+  const firstEnabled = opts.findIndex((option) => !option.disabled && !disabled);
   return (
-    <FormField label={label} hint={hint} error={error} className={className}>
-      <div className="radio-group" role="radiogroup" aria-label={typeof label === 'string' ? label : undefined}>
-        {opts.map((o) => {
+    <FormField label={label} required={required} hint={hint} error={error} className={className} id={id}>
+      <div className="radio-group" role="radiogroup" aria-labelledby={label ? `${id}-label` : undefined} aria-label={label ? undefined : 'گزینه‌ها'} aria-describedby={describedBy(id, error, hint)} aria-required={required || undefined} onKeyDown={(event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const buttons = [...event.currentTarget.querySelectorAll('[role="radio"]:not(:disabled)')];
+        if (!buttons.length) return;
+        const current = buttons.indexOf(document.activeElement);
+        const rtl = document.documentElement.dir === 'rtl';
+        const start = current < 0 ? 0 : current;
+        let next = start;
+        if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = buttons.length - 1;
+        else if (event.key === 'ArrowUp') next = (start - 1 + buttons.length) % buttons.length;
+        else if (event.key === 'ArrowDown') next = (start + 1) % buttons.length;
+        else next = (start + (event.key === 'ArrowRight' ? (rtl ? -1 : 1) : (rtl ? 1 : -1)) + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+        buttons[next]?.click();
+      }}>
+        {opts.map((o, index) => {
           const active = String(o.value) === String(value);
+          const optionDisabled = disabled || o.disabled;
+          const tabbable = !optionDisabled && ((selectedEnabled && active) || (!selectedEnabled && index === firstEnabled));
           return (
-            <button type="button" key={String(o.value)} role="radio" aria-checked={active} className={cx('radio-card', active && 'active')} onClick={() => onChange?.(o.value)} disabled={o.disabled}>
+            <button type="button" key={String(o.value)} name={name} role="radio" aria-checked={active} tabIndex={tabbable ? 0 : -1} className={cx('radio-card', active && 'active')} onClick={() => onChange?.(o.value)} disabled={optionDisabled}>
               <span className="radio-dot"><i /></span>
               <span>{o.label}</span>
             </button>
@@ -269,6 +339,10 @@ export function ComboBox({
             aria-expanded={open}
             aria-autocomplete="list"
             aria-invalid={Boolean(error)}
+            aria-required={required || undefined}
+            aria-describedby={describedBy(id, error, hint)}
+            aria-controls={open ? `${id}-listbox` : undefined}
+            aria-activedescendant={open && visible[activeIndex] ? `${id}-option-${activeIndex}` : undefined}
             disabled={disabled}
             value={multiple ? query : (open ? query : singleLabel)}
             placeholder={multiple ? (selectedValues.length ? '' : placeholder) : (singleLabel || placeholder)}
@@ -292,7 +366,7 @@ export function ComboBox({
         </div>
 
         {open && (
-          <div className="combo-menu" role="listbox" aria-label={label || placeholder}>
+          <div id={`${id}-listbox`} className="combo-menu" role="listbox" aria-multiselectable={multiple || undefined} aria-label={label || placeholder}>
             <div className="combo-menu-list" ref={listRef}>
               {loading ? (
                 <div className="combo-empty">در حال بارگذاری فهرست...</div>
@@ -304,6 +378,9 @@ export function ComboBox({
                   <button
                     type="button"
                     key={String(o.value)}
+                    id={`${id}-option-${idx}`}
+                    role="option"
+                    aria-selected={isSel}
                     className={cx('combo-option', isSel && 'selected', idx === activeIndex && 'active')}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => choose(o)}
@@ -338,7 +415,8 @@ export function ComboBox({
   );
 }
 
-export function MultiSelect({ label, options = [], value = [], onChange, placeholder = 'انتخاب از فهرست...', required, hint, error, searchable = true, className, maxHeight = 230 }) {
+export function MultiSelect({ label, options = [], value = [], onChange, placeholder = 'انتخاب از فهرست...', required, hint, error, searchable = true, className, maxHeight = 230, disabled = false, name }) {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const opts = useMemo(() => normalizeOptions(options), [options]);
@@ -352,9 +430,9 @@ export function MultiSelect({ label, options = [], value = [], onChange, placeho
   };
   const labelByValue = (v) => opts.find((o) => String(o.value) === String(v))?.label || String(v);
   return (
-    <FormField label={label} required={required} hint={hint} error={error} className={className}>
+    <FormField label={label} required={required} hint={hint} error={error} className={className} id={id}>
       <div className="multiselect-box">
-        <button type="button" className={cx('multiselect-trigger', error && 'invalid', open && 'open')} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <button type="button" id={id} name={name} className={cx('multiselect-trigger', error && 'invalid', open && 'open')} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="listbox" aria-labelledby={label ? `${id}-label` : undefined} aria-label={label ? undefined : placeholder} aria-describedby={describedBy(id, error, hint)} aria-required={required || undefined} aria-invalid={Boolean(error)} disabled={disabled}>
           <span className="multiselect-summary">
             {value?.length ? <><strong>{new Intl.NumberFormat('fa-IR').format(value.length)}</strong> انتخاب‌شده</> : <span className="placeholder-text">{placeholder}</span>}
           </span>
@@ -362,19 +440,19 @@ export function MultiSelect({ label, options = [], value = [], onChange, placeho
         </button>
         {value?.length > 0 && (
           <div className="selected-chips">
-            {value.slice(0, 8).map((v) => <span className="selected-chip" key={String(v)}>{labelByValue(v)}<button type="button" aria-label="حذف" onClick={() => toggle(v)}><X size={12} /></button></span>)}
+            {value.slice(0, 8).map((v) => <span className="selected-chip" key={String(v)}>{labelByValue(v)}<button type="button" aria-label={`حذف ${labelByValue(v)}`} disabled={disabled} onClick={() => toggle(v)}><X size={12} /></button></span>)}
             {value.length > 8 && <span className="selected-chip more">+{value.length - 8}</span>}
           </div>
         )}
         {open && (
-          <div className="multiselect-panel">
+          <div className="multiselect-panel" role="listbox" aria-multiselectable="true" aria-label={label || placeholder}>
             {searchable && opts.length > 6 && <div className="ms-search"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجو در فهرست..." autoFocus /></div>}
             <div className="ms-options" style={{ maxHeight }}>
               {visible.length === 0 && <div className="ms-empty">موردی یافت نشد</div>}
               {visible.map((o) => {
                 const active = selectedSet.has(String(o.value));
                 return (
-                  <button type="button" key={String(o.value)} className={cx('ms-option', active && 'selected')} onClick={() => toggle(o.value)} disabled={o.disabled}>
+                  <button type="button" key={String(o.value)} role="option" aria-selected={active} className={cx('ms-option', active && 'selected')} onClick={() => toggle(o.value)} disabled={disabled || o.disabled}>
                     <span className="ms-check">{active && <Check size={13} />}</span>
                     <span className="min-w-0"><span className="ms-opt-title">{o.label}</span>{o.description && <small className="ms-opt-desc">{o.description}</small>}</span>
                   </button>
@@ -392,7 +470,8 @@ export function MultiSelect({ label, options = [], value = [], onChange, placeho
   );
 }
 
-export function TagsInput({ label, value = [], onChange, placeholder = 'مورد را بنویسید و Enter بزنید', hint, required, error, suggestions = [], className, max = 50 }) {
+export function TagsInput({ label, value = [], onChange, placeholder = 'مورد را بنویسید و Enter بزنید', hint, required, error, suggestions = [], className, max = 50, disabled = false, name }) {
+  const id = useId();
   const [text, setText] = useState('');
   const items = Array.isArray(value) ? value : [];
   const addToken = (raw) => {
@@ -408,15 +487,15 @@ export function TagsInput({ label, value = [], onChange, placeholder = 'مورد
     else if (e.key === 'Backspace' && !text && items.length) onChange?.(items.slice(0, -1));
   };
   return (
-    <FormField label={label} required={required} hint={hint || 'برای افزودن چند مورد، با ویرگول یا Enter از هم جدا کنید.'} error={error} className={className}>
+    <FormField label={label} required={required} hint={hint || 'برای افزودن چند مورد، با ویرگول یا Enter از هم جدا کنید.'} error={error} className={className} id={id}>
       <div className="tags-input-box">
         <div className="tags-chips">
-          {items.map((t) => <span className="tag-pill" key={t}>{t}<button type="button" aria-label={`حذف ${t}`} onClick={() => onChange?.(items.filter((x) => x !== t))}><X size={12} /></button></span>)}
-          <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keyDown} onBlur={() => { if (text.trim()) addToken(text); }} placeholder={items.length ? '' : placeholder} />
+          {items.map((t) => <span className="tag-pill" key={t}>{t}<button type="button" aria-label={`حذف ${t}`} disabled={disabled} onClick={() => onChange?.(items.filter((x) => x !== t))}><X size={12} /></button></span>)}
+          <input id={id} name={name} value={text} disabled={disabled} required={required} aria-required={required || undefined} aria-invalid={Boolean(error)} aria-labelledby={label ? `${id}-label` : undefined} aria-describedby={describedBy(id, error, hint || 'برای افزودن چند مورد، با ویرگول یا Enter از هم جدا کنید.')} onChange={(e) => setText(e.target.value)} onKeyDown={keyDown} onBlur={() => { if (text.trim()) addToken(text); }} placeholder={items.length ? '' : placeholder} />
         </div>
         {suggestions.length > 0 && (
           <div className="tag-suggestions">
-            {suggestions.filter((s) => !items.includes(s)).slice(0, 8).map((s) => <button type="button" key={s} onClick={() => onChange?.([...items, s])}><Plus size={11} /> {s}</button>)}
+            {suggestions.filter((s) => !items.includes(s)).slice(0, 8).map((s) => <button type="button" key={s} disabled={disabled} onClick={() => onChange?.([...items, s])}><Plus size={11} /> {s}</button>)}
           </div>
         )}
       </div>

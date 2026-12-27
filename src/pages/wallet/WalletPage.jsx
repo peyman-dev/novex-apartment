@@ -6,7 +6,7 @@ import { useQuery, useList } from '../../contexts/DataContext.jsx';
 import { Tabs, SegmentedControl, FilterToolbar } from '../../design-system/data.jsx';
 import { DataTable } from '../../design-system/data.jsx';
 import { FormModal, moneyCell, dateCell, BarsChart } from '../../components/common.jsx';
-import { formatMoney, toPersianDigits } from '../../utils/format.js';
+import { formatMoney, moneyToApiNumber, toPersianDigits } from '../../utils/format.js';
 import { WALLET_TYPES, statusLabel } from '../../utils/labels.js';
 
 export default function WalletPage() {
@@ -56,7 +56,7 @@ export default function WalletPage() {
           <BarsChart
             data={chartItems}
             suffix=""
-            series={[{ key: 'income', label: 'واریز و شارژ', color: '#14a986' }, { key: 'expense', label: 'پرداخت و برداشت', color: '#e15364' }]}
+            series={[{ key: 'income', label: 'واریز و شارژ', color: 'var(--success)' }, { key: 'expense', label: 'پرداخت و برداشت', color: 'var(--danger)' }]}
             axisFormatter={(v) => `${toPersianDigits(v)} م`}
             valueFormatter={(v) => `${toPersianDigits(v)} میلیون ریال`}
             height={260}
@@ -95,7 +95,7 @@ export default function WalletPage() {
           rows={displayedTx}
           onRowClick={(row) => setDetailTx(row)}
           columns={[
-            { key: 'transaction_type', label: 'نوع تراکنش', render: (t) => <div className="row gap-8">{['DEPOSIT', 'TRANSFER_RECEIVED', 'REFUND'].includes(t.transaction_type) ? <ArrowDownLeft size={17} color="#14a986" /> : <ArrowUpRight size={17} color="#e15364" />}<span className="fw-600">{WALLET_TYPES[t.transaction_type] || t.transaction_type}</span></div> },
+            { key: 'transaction_type', label: 'نوع تراکنش', render: (t) => <div className="row gap-8">{['DEPOSIT', 'TRANSFER_RECEIVED', 'REFUND'].includes(t.transaction_type) ? <ArrowDownLeft size={17} color="var(--success)" /> : <ArrowUpRight size={17} color="var(--danger)" />}<span className="fw-600">{WALLET_TYPES[t.transaction_type] || t.transaction_type}</span></div> },
             { key: 'amount', label: 'مبلغ', render: (t) => moneyCell(t.amount) },
             { key: 'description', label: 'توضیحات' },
             { key: 'created_at', label: 'تاریخ', render: (t) => dateCell(t.created_at, true) },
@@ -114,7 +114,7 @@ export default function WalletPage() {
           { name: 'amount', type: 'money', label: 'مبلغ شارژ (ریال)', required: true, full: true },
           { name: 'description', label: 'بابت شارژ', full: true },
         ]}
-        valuesBodyBuilder={(v) => ({ amount: Number(String(v.amount || '0').replace(/[^\d.]/g, '')), description: v.description })}
+        valuesBodyBuilder={(v) => ({ amount: moneyToApiNumber(v.amount || 0), description: v.description })}
         onSuccess={closeAndRefetch}
       />
 
@@ -127,7 +127,7 @@ export default function WalletPage() {
           { name: 'amount', type: 'money', label: 'مبلغ پرداخت (ریال)', required: true, full: true },
           { name: 'description', label: 'شرح پرداخت (مثلاً پرداخت شارژ آذر)', full: true, placeholder: 'پرداخت قبوض ساختمان' },
         ]}
-        valuesBodyBuilder={(v) => ({ amount: Number(String(v.amount || '0').replace(/[^\d.]/g, '')), description: v.description || 'پرداخت از کیف پول پارتمان' })}
+        valuesBodyBuilder={(v) => ({ amount: moneyToApiNumber(v.amount || 0), description: v.description || 'پرداخت از کیف پول پارتمان' })}
         onSuccess={closeAndRefetch}
       />
 
@@ -142,7 +142,7 @@ export default function WalletPage() {
           { name: 'amount', type: 'money', label: 'مبلغ انتقال (ریال)', required: true },
           { name: 'description', label: 'پیام یا بابت انتقال', full: true },
         ]}
-        valuesBodyBuilder={(v) => ({ target_phone: v.target_phone, amount: Number(String(v.amount || '0').replace(/[^\d.]/g, '')), description: v.description || `انتقال به ${v.target_phone}` })}
+        valuesBodyBuilder={(v) => ({ target_phone: v.target_phone, amount: moneyToApiNumber(v.amount || 0), description: v.description || `انتقال به ${v.target_phone}` })}
         onSuccess={closeAndRefetch}
       />
 
@@ -183,7 +183,7 @@ function CallbackSimulator({ onDone }) {
     try {
       const r = kind === 'get'
         ? await exec('getwallet_topups_callback')
-        : await exec('postwallet_topups_callback', { body: { amount: Number(amount || 0), description: 'بررسی وضعیت تراکنش از صفحه کیف پول' } });
+        : await exec('postwallet_topups_callback', { body: { amount: moneyToApiNumber(amount || 0), description: 'بررسی وضعیت تراکنش از صفحه کیف پول' } });
       setResult(r.data);
       onDone();
     } catch (e) { setResult({ error: e?.message || 'خطا در بررسی وضعیت' }); }

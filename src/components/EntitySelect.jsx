@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MultiSelect, Select, SearchInput, FormField, ComboBox } from '../design-system/form.jsx';
+import { MultiSelect, Select, SearchInput, ComboBox } from '../design-system/form.jsx';
 import { useList, useQuery } from '../contexts/DataContext.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { toArray, itemTitle } from '../utils/format.js';
@@ -86,7 +86,7 @@ export function useEntityOptions(kind, options = {}) {
   }, [q.data, q.loading, q.error, q.refetch, kind, effectiveRole, activeContext]);
 }
 
-export function EntitySelect({ entity, multiple = false, value, onChange, label, required, placeholder, hint, error, enabled = true, extraOptions = [], className, disabled, combo = false }) {
+export function EntitySelect({ entity, multiple = false, value, onChange, label, required, placeholder, hint, error, enabled = true, extraOptions = [], className, disabled, combo = false, name }) {
   const { options: loaded, loading, error: loadErr } = useEntityOptions(entity, { enabled: enabled && !extraOptions?.length });
   const all = useMemo(() => [...extraOptions.map((x) => ({ value: String(x.value ?? x.id), label: x.label || x.name || x.title || String(x.value), description: x.description, keywords: x.keywords, disabled: x.disabled })), ...loaded], [extraOptions, loaded]);
   const [filterText, setFilterText] = useState('');
@@ -100,20 +100,26 @@ export function EntitySelect({ entity, multiple = false, value, onChange, label,
         error={error} options={all} multiple={multiple}
         value={multiple ? (Array.isArray(value) ? value : []) : (value ?? '')}
         onChange={onChange} placeholder={placeholder || meta.label}
-        className={className} loading={loading} disabled={disabled}
+        className={className} loading={loading} disabled={disabled} name={name}
       />
     );
   }
   if (multiple) {
-    return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} />;
+    return <MultiSelect label={label} required={required} hint={hint || (loadErr ? 'برخی گزینه‌ها از سرور دریافت نشدند.' : undefined)} error={error} options={all} value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={placeholder || meta.label} className={className} disabled={disabled} name={name} />;
   }
 
   const filtered = filterText.trim() ? all.filter((o) => o.label.toLowerCase().includes(filterText.trim().toLowerCase())) : all;
   const currentMissing = value && !all.some((o) => String(o.value) === String(value));
+  const fieldHint = hint || (loadErr ? 'فهرست آماده نشد؛ برای بارگذاری دوباره تلاش کنید.' : loading ? 'در حال دریافت فهرست از سرور...' : undefined);
   return (
-    <FormField label={label} required={required} hint={hint || (loadErr ? 'فهرست آماده نشد؛ برای بارگذاری دوباره تلاش کنید.' : loading ? 'در حال دریافت فهرست از سرور...' : undefined)} error={error} className={className}>
+    <>
       {all.length > 12 && <div className="entity-filter"><SearchInput compact value={filterText} onChange={setFilterText} placeholder="فیلتر سریع فهرست..." /></div>}
       <Select
+        label={label}
+        required={required}
+        name={name}
+        hint={fieldHint}
+        className={className}
         value={value || ''}
         onChange={onChange}
         options={currentMissing ? [...filtered, { value, label: String(value) }] : filtered}
@@ -121,6 +127,6 @@ export function EntitySelect({ entity, multiple = false, value, onChange, label,
         disabled={disabled || loading}
         error={error}
       />
-    </FormField>
+    </>
   );
 }

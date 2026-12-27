@@ -41,15 +41,13 @@ const SearchPage = lazy(() => import('./pages/search/SearchPage.jsx'));
 
 function BootScreen({ label = 'در حال آماده‌سازی سامانه پارتمان...' }) {
   return (
-    <div className="boot-screen">
-      <div style={{ width: 64, height: 64, borderRadius: 20, background: 'linear-gradient(135deg,#4e63f5,#6c80ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 16px 40px rgba(78,99,245,.3)' }}>
-        <Building2 size={32} />
+    <div className="boot-screen" role="status" aria-live="polite">
+      <div className="boot-logo"><Building2 size={32} aria-hidden="true" /></div>
+      <div className="boot-screen-copy">
+        <div className="boot-screen-title">پارتمان</div>
+        <p className="muted small">{label}</p>
       </div>
-      <div>
-        <div style={{ fontWeight: 900, fontSize: 20, color: '#232946' }}>پارتمان</div>
-        <p className="muted small" style={{ marginTop: 6 }}>{label}</p>
-      </div>
-      <div style={{ width: 34, height: 34, borderRadius: '50%', border: '3px solid rgba(78,99,245,.16)', borderTopColor: '#4e63f5', animation: 'spin .8s linear infinite' }} />
+      <span className="boot-screen-spinner" aria-hidden="true" />
     </div>
   );
 }
@@ -71,7 +69,7 @@ function LoginRoute() {
 function NotFoundPage() {
   const navigate = useNavigate();
   return (
-    <div className="card card-padded stack text-center" style={{ alignItems: 'center', padding: 48 }}>
+    <div className="card card-padded stack text-center not-found-card">
       <h2 className="fw-800 fs-20">صفحه موردنظر یافت نشد (۴۰۴)</h2>
       <p className="muted small">نشانی واردشده در بخش‌های ساختمان وجود ندارد.</p>
       <button type="button" className="btn btn-primary btn-md" onClick={() => navigate('/dashboard')}>بازگشت به داشبورد</button>
@@ -80,7 +78,7 @@ function NotFoundPage() {
 }
 
 const LazyWrap = ({ children }) => (
-  <Suspense fallback={<div className="stack"><div className="skeleton" style={{ height: 100, borderRadius: 24 }} /><div className="skeleton" style={{ height: 300, borderRadius: 24 }} /></div>}>{children}</Suspense>
+  <Suspense fallback={<div className="stack"><div className="skeleton skeleton-page-header" /><div className="skeleton skeleton-page-body" /></div>}>{children}</Suspense>
 );
 
 export default function App() {

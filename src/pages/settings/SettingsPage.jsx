@@ -144,7 +144,7 @@ export default function SettingsPage() {
           {contexts.map((ctxItem, i) => {
             const isCurrent = activeContext?.role === ctxItem.role && activeContext?.apartment_id === ctxItem.apartment_id && activeContext?.unit_id === ctxItem.unit_id;
             return (
-              <div key={i} className={`card card-padded stack ${isCurrent ? 'context-active' : ''}`} style={{ borderColor: isCurrent ? '#4e63f5' : undefined }}>
+              <div key={i} className={`card card-padded stack ${isCurrent ? 'context-active' : ''}`} style={{ borderColor: isCurrent ? 'var(--primary)' : undefined }}>
                 <div className="between wrap">
                   <Badge tone="blue">{ROLE_LABELS[ctxItem.role] || ctxItem.role}</Badge>
                   {isCurrent && <Badge tone="mint">زمینه فعال فعلی</Badge>}

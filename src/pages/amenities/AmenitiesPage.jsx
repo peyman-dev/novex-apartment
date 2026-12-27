@@ -6,7 +6,7 @@ import { Tabs } from '../../design-system/data.jsx';
 import { useData } from '../../contexts/DataContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { ActionButton, moneyCell, dateCell } from '../../components/common.jsx';
-import { toPersianDigits, formatDateTime } from '../../utils/format.js';
+import { toPersianDigits, formatDateTime, compareMoney, isoToLocalDateTime } from '../../utils/format.js';
 import { statusLabel } from '../../utils/labels.js';
 
 const amenityFields = [
@@ -68,7 +68,10 @@ export default function AmenitiesPage() {
                 <div><div className="fw-800">{a.name}</div><div className="muted small" style={{ maxWidth: 340 }}>{a.description || '—'}</div></div>
               </div>
             ) },
-            { key: 'fee_amount', label: 'هزینه رزرو', render: (a) => Number(a.fee_amount) ? moneyCell(a.fee_amount) : <Badge tone="mint">رایگان</Badge> },
+            { key: 'fee_amount', label: 'هزینه رزرو', render: (a) => {
+              try { return compareMoney(a.fee_amount || 0, 0) !== 0 ? moneyCell(a.fee_amount) : <Badge tone="mint">رایگان</Badge>; }
+              catch { return moneyCell(a.fee_amount); }
+            } },
             { key: 'rules', label: 'قوانین رزرو', render: (a) => <span className="muted small">{a.rules || 'رزرو طبق ضوابط ساختمان'}</span> },
             { key: 'is_active', label: 'وضعیت', render: (a) => <Badge tone={a.is_active !== false ? 'mint' : 'gray'}>{a.is_active !== false ? 'فعال' : 'غیرفعال'}</Badge> },
           ]}
@@ -128,8 +131,7 @@ export default function AmenitiesPage() {
 }
 
 function toDatetimeLocal(iso) {
-  if (!iso) return '';
-  try { return new Date(iso).toISOString().slice(0, 16); } catch { return iso; }
+  return isoToLocalDateTime(iso);
 }
 
 const bookingFields = [

@@ -21,6 +21,12 @@ import { AuthProvider } from './contexts/AuthContext.jsx';
 import { DataProvider } from './contexts/DataContext.jsx';
 import App from './App.jsx';
 
+// Persian RTL is a product requirement, including when the app is embedded.
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = 'fa';
+  document.documentElement.dir = 'rtl';
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>

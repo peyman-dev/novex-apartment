@@ -236,7 +236,7 @@ function TicketDetailModal({ ticketId }) {
       ]} />
       <p className="text-main fs-13" style={{ lineHeight: 1.9 }}>{t.description}</p>
 
-      <SectionCard title="تغییر وضعیت یا ویرایش تیکت" icon={Wrench} style={{ background: '#fafbff' }}>
+      <SectionCard title="تغییر وضعیت یا ویرایش تیکت" icon={Wrench} style={{ background: 'var(--surface-soft)' }}>
         <SmartForm
           operation="putmaintenance_tickets_id" pathParams={{ id: ticketId }}
           key={t.updated_at || ticketId + String(t.status) + String(t.cost)}
@@ -257,7 +257,7 @@ function TicketDetailModal({ ticketId }) {
         <h4 className="fw-800 fs-14 mb-12">پیام‌ها و یادداشت‌های پیگیری ({toPersianDigits(comments.length)})</h4>
         <div className="stack mb-12" style={{ maxHeight: 210, overflowY: 'auto' }}>
           {comments.length === 0 ? <p className="muted small">هنوز پیامی ثبت نشده است.</p> : comments.map((c, i) => (
-            <div key={i} className="card card-padded small" style={{ background: '#f8f9ff', borderRadius: 14 }}>
+            <div key={i} className="card card-padded small" style={{ background: 'var(--surface-soft)', borderRadius: 14 }}>
               {typeof c === 'string' ? c : (c.body || c.text || c.content || JSON.stringify(c))}
             </div>
           ))}
@@ -279,7 +279,7 @@ function TicketDetailModal({ ticketId }) {
         {attachments.length > 0 && (
           <div className="row wrap gap-8">
             {attachments.map((a, i) => (
-              typeof a === 'string' && a.startsWith('data:image') ? <img key={i} src={a} alt="پیوست" style={{ width: 110, height: 90, objectFit: 'cover', borderRadius: 12, border: '1px solid #e7e9f7' }} /> : <Badge key={i} tone="gray">فایل ضمیمه {toPersianDigits(i + 1)}</Badge>
+              typeof a === 'string' && a.startsWith('data:image') ? <img key={i} src={a} alt="پیوست" style={{ width: 110, height: 90, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--border)' }} /> : <Badge key={i} tone="gray">فایل ضمیمه {toPersianDigits(i + 1)}</Badge>
             ))}
           </div>
         )}

@@ -4,6 +4,7 @@ import { exec, get, send, operationMap, findOperationId, setTransportMode, getTr
 import { decodeJwt, isValidIranMobile } from '../utils/format.js';
 import { clearAllCache, invalidateCache } from '../api/cacheManager.js';
 import { useToast } from '../design-system/toast.jsx';
+import { matchContext, contextFromClaims } from '../utils/context.js';
 
 const AuthContext = createContext(null);
 const PREF_KEY = 'parteman.modePreference';
@@ -29,25 +30,6 @@ function initialSetup() {
   if (initialMode === 'mock') setTransportMode('mock');
   else setTransportMode('live');
   return { pref, initialMode };
-}
-
-function matchContext(contexts = [], claims = {}, preferred) {
-  if (preferred) {
-    const exact = contexts.find((c) => c.role === preferred.role && (c.apartment_id || null) === (preferred.apartment_id || null) && (c.unit_id || null) === (preferred.unit_id || null));
-    if (exact) return exact;
-  }
-  let best = null;
-  let bestScore = -1;
-  for (const c of contexts) {
-    if (claims.role && c.role !== claims.role && !(claims.role === 'super_admin' && c.is_platform_admin)) continue;
-    let score = c.role === claims.role ? 8 : 0;
-    if (claims.apartment_id && c.apartment_id === claims.apartment_id) score += 4;
-    else if (claims.apartment_id) continue;
-    if (claims.unit_id) { if (c.unit_id === claims.unit_id) score += 4; else continue; }
-    else if (!c.unit_id) score += 2;
-    if (score > bestScore) { bestScore = score; best = c; }
-  }
-  return best || contexts[0] || null;
 }
 
 function extractTokens(res) {
@@ -81,9 +63,17 @@ export function AuthProvider({ children }) {
   const effectiveRole = activeContext?.role || user?.role || decodeJwt(getAccessToken())?.role || 'resident';
 
   const applyMode = useCallback((nextMode, reason = '') => {
-    setTransportMode(nextMode === 'mock' ? 'mock' : 'live');
-    setModeState(nextMode);
-    sessionStore.set('parteman.lastMode', nextMode);
+    const targetMode = nextMode === 'mock' ? 'mock' : 'live';
+    // A mock JWT is not credentials for the real API. Discard it when a live
+    // transport is selected instead of sending a demo signature to the server.
+    if (targetMode === 'live' && (getAccessToken().endsWith('.mock-signature') || sessionStore.get('parteman.sessionKind') === 'mock')) {
+      clearTokens();
+      clearAllCache();
+      sessionStore.del('parteman.sessionKind');
+    }
+    setTransportMode(targetMode);
+    setModeState(targetMode);
+    sessionStore.set('parteman.lastMode', targetMode);
     setConnection((c) => ({ ...c, apiBaseUrl: getApiBaseUrl(), reason }));
   }, []);
 
@@ -110,11 +100,11 @@ export function AuthProvider({ children }) {
         } catch { /* context endpoint may not be required */ }
       }
       const claims = decodeJwt(getAccessToken()) || {};
-      const chosen = matchContext(contextsList, claims) || (claims.role ? { role: claims.role, apartment_id: claims.apartment_id || null, unit_id: claims.unit_id || null, title: claims.unit_id ? 'واحد من' : null } : null);
+      const chosen = matchContext(contextsList, claims, getSavedContext()) || contextFromClaims(claims);
       setUser(me);
       setContexts(contextsList);
       setActiveContextState(chosen);
-      if (chosen) setSavedContext(chosen);
+      setSavedContext(chosen);
       setIsAuthenticated(true);
       setSessionReady(true);
       clearAllCache();
@@ -213,7 +203,7 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => onTokensChange(() => {}), []);
+  useEffect(() => onTokensChange(() => { clearAllCache(); }), []);
 
   useEffect(() => {
     const onExpired = () => {

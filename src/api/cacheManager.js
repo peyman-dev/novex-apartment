@@ -2,6 +2,7 @@ const cache = new Map();
 const inflight = new Map();
 const listeners = new Set();
 const keyMeta = new Map();
+let cacheGeneration = 0;
 
 export function readCache(key, ttl = 30000) {
   const entry = cache.get(key);
@@ -21,12 +22,22 @@ export function fetchCached(key, fetcher, { ttl = 30000, force = false, tags = [
     if (cached !== null) return Promise.resolve(cached);
     if (inflight.has(key)) return inflight.get(key);
   }
-  const p = fetcher().then((value) => { writeCache(key, value, tags); return value; }).finally(() => { inflight.delete(key); });
+  const generation = cacheGeneration;
+  const p = fetcher().then((value) => {
+    // A token/context invalidation may happen while this request is in flight.
+    // Do not let its old result repopulate the cache after that invalidation.
+    if (generation === cacheGeneration) writeCache(key, value, tags);
+    return value;
+  }).finally(() => {
+    if (inflight.get(key) === p) inflight.delete(key);
+  });
   inflight.set(key, p);
   return p;
 }
 
 export function invalidateCache(tags = []) {
+  cacheGeneration += 1;
+  inflight.clear();
   const list = Array.isArray(tags) ? tags : [tags];
   if (!list.length) {
     for (const key of cache.keys()) keyMeta.set(key, []);
@@ -42,6 +53,7 @@ export function invalidateCache(tags = []) {
 }
 
 export function clearAllCache() {
+  cacheGeneration += 1;
   cache.clear(); keyMeta.clear(); inflight.clear();
   listeners.forEach((fn) => fn(['*']));
 }

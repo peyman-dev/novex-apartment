@@ -54,7 +54,7 @@ function NotificationsList() {
       {items.length === 0 ? <EmptyState icon={Bell} title="اعلان جدیدی وجود ندارد" /> : (
         <div className="stack">
           {items.map((n) => (
-            <div key={n.id} className="row between wrap card card-padded" style={{ background: n.is_read ? '#fff' : '#f6f7ff', borderColor: n.is_read ? '#edf0fb' : '#dce2ff' }}>
+            <div key={n.id} className="row between wrap card card-padded" style={{ background: n.is_read ? 'var(--white)' : 'var(--surface-soft)', borderColor: n.is_read ? 'var(--border)' : 'var(--primary-soft)' }}>
               <div className="stack" style={{ gap: 4, maxWidth: 720 }}>
                 <div className="row gap-8 wrap">
                   <span className="fw-800 fs-14">{n.title}</span>
@@ -154,7 +154,7 @@ function PreferencesPanel() {
             </div>
           </div>
           {PREFERENCE_ITEMS.map((it) => (
-            <div key={it.key} className="between wrap card card-padded" style={{ background: '#fafbff' }}>
+            <div key={it.key} className="between wrap card card-padded" style={{ background: 'var(--surface-soft)' }}>
               <div>
                 <div className="fw-700 fs-13">{it.label}</div>
                 <div className="muted small mt-4">{it.description}</div>

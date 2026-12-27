@@ -9,7 +9,11 @@ const DataContext = createContext(null);
 export function scopeStamp() {
   const claims = decodeJwt(getAccessToken()) || {};
   const saved = getSavedContext() || {};
-  return `${getTransportMode()}:${claims.role || saved.role || ''}:${claims.apartment_id || saved.apartment_id || ''}:${claims.unit_id || saved.unit_id || ''}:${claims.user_id || ''}`;
+  // Prefer JWT claims whenever they are present, including explicit nulls.
+  // Falling back with `||` would merge a missing-unit token into the previous
+  // unit's cache entry and could render another resident's data.
+  const claimValue = (key) => Object.prototype.hasOwnProperty.call(claims, key) ? (claims[key] || '') : (saved[key] || '');
+  return `${getTransportMode()}:${claimValue('role')}:${claimValue('apartment_id')}:${claimValue('unit_id')}:${claimValue('user_id')}`;
 }
 
 export function paramsForOperation(opId, params = {}) {

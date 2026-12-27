@@ -13,7 +13,7 @@ import { Tabs, Pagination, DataTable } from '../../design-system/data.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, toPersianDigits, toEnglishDigits } from '../../utils/format.js';
+import { formatMoney, sumMoney, toPersianDigits, toEnglishDigits } from '../../utils/format.js';
 import { statusLabel } from '../../utils/labels.js';
 
 export default function BillsPage() {
@@ -98,10 +98,10 @@ export default function BillsPage() {
           </form>
           {inquiryError && <div className="mt-16"><Alert tone="danger">{inquiryError}</Alert></div>}
           {inquiryData && (
-            <div className="mt-20 card card-padded" style={{ background: '#fafbff', borderRadius: 18 }}>
+            <div className="mt-20 card card-padded" style={{ background: 'var(--surface-soft)', borderRadius: 18 }}>
               <div className="between mb-14 wrap gap-10">
                 <div className="row gap-10 align-center">
-                  <span className="icon-btn-soft" style={{ width: 34, height: 34, borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#e5f8f2', color: '#14a986' }}><Check size={18} /></span>
+                  <span className="icon-btn-soft" style={{ width: 34, height: 34, borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--mint-bg)', color: 'var(--success)' }}><Check size={18} /></span>
                   <h3 className="fw-800 fs-16" style={{ margin: 0 }}>قبض یافت شد</h3>
                   <StatusBadge status={inquiryData.status} label={statusLabel(inquiryData.status)} />
                 </div>
@@ -201,9 +201,9 @@ function AllBillsTab() {
         searchPlaceholder="جست‌وجو در عنوان یا کد قبض..."
         params={{}} pageSize={10}
         columns={[
-          { key: 'title', label: 'صورتحساب', render: (b) => <div><div className="fw-800 nowrap" style={{ color: '#232946' }}>{b.title}</div><CopyCode code={b.code} /></div> },
+          { key: 'title', label: 'صورتحساب', render: (b) => <div><div className="fw-800 nowrap" style={{ color: 'var(--ink)' }}>{b.title}</div><CopyCode code={b.code} /></div> },
           { key: 'unit_title', label: 'واحد', render: (b) => <UnitChip value={b.unit_title} /> },
-          { key: 'amount', label: 'مبلغ', render: (b) => <span className="nowrap fw-700" style={{ color: '#232946' }}>{formatMoney(b.amount || b.total_amount)}</span> },
+          { key: 'amount', label: 'مبلغ', render: (b) => <span className="nowrap fw-700" style={{ color: 'var(--ink)' }}>{formatMoney(b.amount || b.total_amount)}</span> },
           { key: 'due_date', label: 'مهلت پرداخت', render: (b) => <span className="nowrap">{dateCell(b.due_date)}</span> },
           { key: 'status', label: 'وضعیت', render: (b) => <span className="nowrap"><StatusBadge status={b.status} label={statusLabel(b.status)} /></span> },
         ]}
@@ -307,7 +307,7 @@ function BillDetailBox({ bill, onOpenStatement, onEditShares }) {
     <div className="stack">
       {q.loading && !q.data ? <p className="muted small">در حال دریافت جزئیات از سرور...</p> : (
         <>
-          <div className="between wrap gap-10 card card-padded" style={{ background: '#f7f8ff', borderRadius: 16 }}>
+          <div className="between wrap gap-10 card card-padded" style={{ background: 'var(--surface-soft)', borderRadius: 16 }}>
             <div className="row gap-8 align-center wrap">
               <StatusBadge status={b.status} label={statusLabel(b.status)} />
               {b.unit_title && <UnitChip value={b.unit_title} />}
@@ -333,7 +333,7 @@ function BillDetailBox({ bill, onOpenStatement, onEditShares }) {
         </>
       )}
       {patchOpen && (
-        <div className="card card-padded stack" style={{ borderRadius: 16, background: '#fafbff' }}>
+        <div className="card card-padded stack" style={{ borderRadius: 16, background: 'var(--surface-soft)' }}>
           <Input label="عنوان جدید" value={patchTitle} onChange={(e) => setPatchTitle(e.target.value)} />
           <Textarea label="توضیحات جدید" rows={2} value={patchDesc} onChange={(e) => setPatchDesc(e.target.value)} />
           <div className="row end"><Button size="sm" variant="primary" loading={busy} onClick={doPatch}>ذخیره تغییرات جزئی</Button></div>
@@ -348,7 +348,7 @@ function StatementBox({ bill }) {
   const q = useList('getbills_id_statement', { params: { id: bill.id, page, page_size: 10 } });
   return (
     <div className="stack">
-      <div className="between wrap gap-10 card card-padded" style={{ background: '#f7f8ff', borderRadius: 16 }}>
+      <div className="between wrap gap-10 card card-padded" style={{ background: 'var(--surface-soft)', borderRadius: 16 }}>
         <div className="row gap-10 align-center wrap">
           <span className="muted small">کد قبض: <b>{toPersianDigits(bill.code)}</b></span>
           {bill.unit_title && <UnitChip value={bill.unit_title} />}
@@ -374,7 +374,7 @@ function StatementBox({ bill }) {
 function MyBillsTab({ isOwner, onInquiry }) {
   const q = useList('getresident_bills', { params: { page: 1, page_size: 50 } });
   const unpaidItems = q.items.filter((b) => b.status !== 'paid');
-  const sum = unpaidItems.reduce((s, b) => s + Number(b.amount || b.total_amount || 0), 0);
+  const sum = sumMoney(unpaidItems.map((b) => b.amount || b.total_amount || 0));
 
   return (
     <div className="stack-lg">
@@ -398,7 +398,7 @@ function MyBillsTab({ isOwner, onInquiry }) {
           { key: 'description', label: 'توضیحات', full: true },
         ]}
         columns={[
-          { key: 'title', label: 'عنوان', render: (b) => <div><div className="fw-800 nowrap" style={{ color: '#232946' }}>{b.title}</div><CopyCode code={b.code} /></div> },
+          { key: 'title', label: 'عنوان', render: (b) => <div><div className="fw-800 nowrap" style={{ color: 'var(--ink)' }}>{b.title}</div><CopyCode code={b.code} /></div> },
           ...(isOwner ? [{ key: 'unit_title', label: 'واحد', render: (b) => <UnitChip value={b.unit_title} /> }] : []),
           { key: 'amount', label: 'مبلغ', render: (b) => <span className="nowrap fw-700">{formatMoney(b.amount || b.total_amount)}</span> },
           { key: 'due_date', label: 'مهلت پرداخت', render: (b) => <span className="nowrap">{dateCell(b.due_date)}</span> },

@@ -6,7 +6,7 @@ import { Tabs } from '../../design-system/data.jsx';
 import { useList, useQuery } from '../../contexts/DataContext.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, toPersianDigits, todayIso } from '../../utils/format.js';
+import { formatMoney, sumMoney, averageMoney, moneyToApiNumber, toPersianDigits, todayIso } from '../../utils/format.js';
 import { valueLabel } from '../../utils/options.js';
 
 const expenseFields = [
@@ -49,14 +49,14 @@ export default function LedgerPage() {
 function ExpensesTab() {
   const [receiptRow, setReceiptRow] = useState(null);
   const q = useList('getexpenses', { params: { page: 1, limit: 100 } });
-  const total = q.items.reduce((s, e) => s + Number(e.amount || 0), 0);
+  const total = sumMoney(q.items.map((e) => e.amount || 0));
 
   return (
     <div className="stack-lg">
       <div className="grid-3">
         <StatCard icon={TrendingDown} label="مجموع هزینه‌های ثبت‌شده" value={formatMoney(total)} tone="purple" />
         <StatCard icon={Receipt} label="تعداد اقلام هزینه" value={toPersianDigits(q.items.length)} tone="blue" />
-        <StatCard icon={TrendingUp} label="میانگین هر هزینه" value={formatMoney(Math.round(total / Math.max(q.items.length, 1)))} tone="mint" />
+        <StatCard icon={TrendingUp} label="میانگین هر هزینه" value={formatMoney(averageMoney(q.items.map((e) => e.amount || 0), 0))} tone="mint" />
       </div>
       <CrudSection
         title="فهرست هزینه‌ها" subtitle="سرویس /expenses/ — جزئیات هر ردیف مالی از /financial-items/{id}/ نیز قابل مشاهده است."
@@ -98,7 +98,7 @@ function ExpensesTab() {
           { name: 'note', label: 'توضیحات و شماره فیش پرداخت', type: 'textarea', full: true, rows: 2 },
         ]}
         valuesBodyBuilder={(vals) => ({
-          title: vals.title || 'رسید هزینه', amount: Number(String(vals.amount || '0').replace(/[^\d.]/g, '')) || 0,
+          title: vals.title || 'رسید هزینه', amount: moneyToApiNumber(vals.amount || 0),
           note: vals.note || undefined, category: vals.category || undefined, expense_date: vals.expense_date || undefined,
         })}
         onSuccess={() => { setReceiptRow(null); q.refetch(); }}

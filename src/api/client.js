@@ -1,6 +1,6 @@
 import contractData from './contractData.js';
 import { ApiError, normalizeApiError } from './errors.js';
-import { toEnglishDigits } from '../utils/format.js';
+import { moneyToApiNumber } from '../utils/format.js';
 
 export const contract = contractData;
 export const allOperations = Object.values(contractData.operations);
@@ -29,46 +29,82 @@ function safeStorage(type = 'localStorage') {
   }
 }
 
-const ls = safeStorage('localStorage');
+// Resolve storage on every access. This keeps the token store synchronized in
+// browser tabs and also avoids capturing a null storage object during SSR.
+const ls = {
+  getItem: (...args) => safeStorage('localStorage')?.getItem(...args) ?? null,
+  setItem: (...args) => safeStorage('localStorage')?.setItem(...args),
+  removeItem: (...args) => safeStorage('localStorage')?.removeItem(...args),
+};
+const session = {
+  getItem: (...args) => safeStorage('sessionStorage')?.getItem(...args) ?? null,
+  setItem: (...args) => safeStorage('sessionStorage')?.setItem(...args),
+  removeItem: (...args) => safeStorage('sessionStorage')?.removeItem(...args),
+};
 
-export function getStoredTokens() {
+function readStoredTokens() {
   try {
-    const raw = ls?.getItem(STORAGE_KEYS.tokens) || sessionStorage.getItem(STORAGE_KEYS.tokens);
+    const raw = ls.getItem(STORAGE_KEYS.tokens) || session.getItem(STORAGE_KEYS.tokens);
     return raw ? JSON.parse(raw) : { access: '', refresh: '' };
   } catch {
     return { access: '', refresh: '' };
   }
 }
 
-let memoryTokens = getStoredTokens();
-let tokenListener = null;
+let memoryTokens = readStoredTokens();
+const tokenListeners = new Set();
+function notifyTokensChange() { tokenListeners.forEach((fn) => { try { fn(memoryTokens); } catch { /* listener error */ } }); }
+
+export function getStoredTokens() {
+  if (!safeStorage('localStorage') && !safeStorage('sessionStorage')) return memoryTokens;
+  const stored = readStoredTokens();
+  // A storage event can arrive between requests; prefer the persisted pair
+  // when it differs, while retaining memory tokens when storage is unavailable.
+  if ((stored.access || stored.refresh) && (stored.access !== memoryTokens.access || stored.refresh !== memoryTokens.refresh)) {
+    memoryTokens = { access: stored.access || '', refresh: stored.refresh || '' };
+  } else if (!stored.access && !stored.refresh && (memoryTokens.access || memoryTokens.refresh) && !ls.getItem(STORAGE_KEYS.tokens) && !session.getItem(STORAGE_KEYS.tokens)) {
+    memoryTokens = { access: '', refresh: '' };
+  }
+  return memoryTokens;
+}
 
 export function setTokenStore({ access, refresh }) {
   const prevRefresh = memoryTokens.refresh;
   memoryTokens = { access: access || '', refresh: refresh !== undefined ? refresh || '' : prevRefresh || '' };
   try {
-    ls?.setItem(STORAGE_KEYS.tokens, JSON.stringify(memoryTokens));
-    sessionStorage.removeItem(STORAGE_KEYS.tokens);
+    ls.setItem(STORAGE_KEYS.tokens, JSON.stringify(memoryTokens));
+    session.removeItem(STORAGE_KEYS.tokens);
   } catch { /* storage unavailable */ }
-  tokenListener?.(memoryTokens);
+  notifyTokensChange();
 }
 
 export function clearTokens() {
   memoryTokens = { access: '', refresh: '' };
   try {
-    ls?.removeItem(STORAGE_KEYS.tokens);
-    sessionStorage.removeItem(STORAGE_KEYS.tokens);
+    ls.removeItem(STORAGE_KEYS.tokens);
+    session.removeItem(STORAGE_KEYS.tokens);
   } catch { /* noop */ }
-  tokenListener?.(memoryTokens);
+  notifyTokensChange();
 }
 
 export function onTokensChange(fn) {
-  tokenListener = fn;
-  return () => { if (tokenListener === fn) tokenListener = null; };
+  tokenListeners.add(fn);
+  return () => tokenListeners.delete(fn);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== STORAGE_KEYS.tokens) return;
+    try {
+      const next = event.newValue ? JSON.parse(event.newValue) : { access: '', refresh: '' };
+      memoryTokens = { access: next.access || '', refresh: next.refresh || '' };
+      notifyTokensChange();
+    } catch { /* ignore malformed storage */ }
+  });
 }
 
 export function getAccessToken() {
-  return memoryTokens.access || '';
+  return getStoredTokens().access || '';
 }
 
 export function getApiBaseUrl() {
@@ -157,12 +193,16 @@ function coerceValue(value, schema = {}) {
   }
   if (schema.type === 'number') {
     if (value === '') return undefined;
-    const n = Number(toEnglishDigits(value));
-    return Number.isFinite(n) ? n : value;
+    try { return moneyToApiNumber(value); } catch (error) {
+      throw new ApiError(error.message || 'مقدار عددی معتبر نیست.', { status: 400, cause: error });
+    }
   }
   if (schema.type === 'array') {
     const arr = Array.isArray(value) ? value : String(value).split(/[,،\n]/).map((s) => s.trim()).filter(Boolean);
-    return schema.itemsType && schema.itemsType !== 'string' ? arr.map(Number) : arr.map((x) => String(x));
+    if (['number', 'integer', 'boolean'].includes(schema.itemsType)) {
+      return arr.map((item) => coerceValue(item, { type: schema.itemsType === 'integer' ? 'number' : schema.itemsType }));
+    }
+    return arr.map((x) => String(x));
   }
   if (schema.type === 'object') return typeof value === 'object' ? value : undefined;
   const s = typeof value === 'string' ? cleanString(value) : String(value);
@@ -190,8 +230,9 @@ export function sanitizeBody(op, body) {
   const allowed = spec.properties || {};
   const out = {};
   for (const [key, schema] of Object.entries(allowed)) {
-    if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined && body[key] !== null) {
-      const coerced = coerceValue(body[key], schema);
+    const preserveNullScope = op.path === '/accounts/context/switch/' && (key === 'apartment_id' || key === 'unit_id');
+    if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined && (body[key] !== null || preserveNullScope)) {
+      const coerced = body[key] === null && preserveNullScope ? null : coerceValue(body[key], schema);
       if (coerced !== undefined) out[key] = coerced;
     }
   }

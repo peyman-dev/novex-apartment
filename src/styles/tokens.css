@@ -1,43 +1,149 @@
+/*
+ * Hamsadeh design tokens
+ * Semantic aliases keep existing components compatible while giving themes
+ * one place to override color, type, spacing, shape and elevation values.
+ */
 :root {
-  --font-sans: 'Vazirmatn', Tahoma, Arial, sans-serif;
-  --bg: #f4f5ff;
-  --bg-alt: #eef0ff;
-  --bg-deep: #e5e8ff;
-  --surface: #ffffff;
-  --surface-soft: #f8f9ff;
-  --surface-muted: #f1f3fd;
-  --ink: #161a2b;
-  --ink-2: #3d435d;
-  --muted: #7c839c;
-  --muted-light: #a8aec4;
-  --primary: #4e63f5;
-  --primary-hover: #3d50df;
-  --primary-dark: #2f3fb8;
+  color-scheme: light;
+
+  /* Typography */
+  --font-sans: 'Vazirmatn', 'Noto Sans Arabic', Tahoma, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+  --leading-tight: 1.35;
+  --leading-normal: 1.65;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  /* Brand and surface colors */
+  --color-primary: #5265f5;
+  --color-primary-hover: #4053e8;
+  --color-background: #f5f6fc;
+  --color-surface: #ffffff;
+  --color-text: #172033;
+  --color-text-secondary: #7c86a5;
+  --color-success: #10b48a;
+  --color-warning: #f5a623;
+  --color-danger: #e05252;
+  --color-border: #e9ecf5;
+
+  /* Semantic aliases. Text/status variants are darkened for WCAG AA contrast. */
+  --bg: var(--color-background);
+  --bg-alt: #eef0f8;
+  --bg-deep: #e4e8f3;
+  --surface: var(--color-surface);
+  --surface-soft: #f8f9fc;
+  --surface-muted: #f1f3f8;
+  --ink: var(--color-text);
+  --ink-2: #3d4658;
+  --muted: #626d87;
+  --muted-light: var(--muted);
+  --white: #ffffff;
+  --white-12: rgba(255, 255, 255, 0.12);
+  --white-14: rgba(255, 255, 255, 0.14);
+  --white-15: rgba(255, 255, 255, 0.15);
+  --white-16: rgba(255, 255, 255, 0.16);
+  --white-20: rgba(255, 255, 255, 0.20);
+  --white-76: rgba(255, 255, 255, 0.76);
+  --white-80: rgba(255, 255, 255, 0.80);
+  --white-82: rgba(255, 255, 255, 0.82);
+  --white-92: rgba(255, 255, 255, 0.92);
+  --white-95: rgba(255, 255, 255, 0.95);
+
+  --primary: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --primary-dark: #3346c4;
+  --primary-text: var(--primary-dark);
   --primary-soft: #eef0ff;
-  --primary-soft-2: #e3e6ff;
-  --dark-btn: #171923;
-  --mint: #14a986;
-  --mint-strong: #0e9f7c;
-  --mint-bg: #e5f9f3;
-  --amber: #e59316;
+  --primary-soft-2: #e3e7ff;
+  --dark-btn: var(--color-text);
+  --dark-btn-hover: #28324a;
+
+  --success: var(--color-success);
+  --mint: #087a5d;
+  --mint-strong: #066a51;
+  --mint-bg: #e8f8f3;
+  --success-text: var(--mint-strong);
+  --success-strong: var(--mint);
+  --chart-success: var(--mint);
+  --warning: var(--color-warning);
+  --amber: #925800;
+  --warning-text: var(--amber);
+  --chart-warning: var(--amber);
   --amber-bg: #fff5df;
-  --red: #e15364;
+  --danger: var(--color-danger);
+  --danger-text: var(--red);
+  --chart-danger: var(--red);
+  --red: #b63f4b;
   --red-bg: #ffedf0;
-  --purple: #8463e8;
+  --purple: #6d4fc2;
   --purple-bg: #f2edff;
-  --border: rgba(83, 95, 168, 0.11);
-  --border-strong: rgba(78, 99, 245, 0.24);
-  --r-xs: 10px;
-  --r-sm: 14px;
-  --r-md: 18px;
-  --r-lg: 24px;
-  --r-xl: 30px;
+
+  --border: var(--color-border);
+  --border-strong: #cbd3e6;
+  --focus-ring: rgba(82, 101, 245, 0.26);
+  --overlay: rgba(23, 32, 51, 0.48);
+
+  /* Solid avatar palette; no gradients or inline color values. */
+  --avatar-1: #5265f5;
+  --avatar-2: #087a5d;
+  --avatar-3: #925800;
+  --avatar-4: #6d4fc2;
+  --avatar-5: #b63f4b;
+  --avatar-6: #3568c0;
+
+  /* 4px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+
+  /* Shape scale: cards 20px, controls/buttons 12px. */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --r-card: var(--r-lg);
+  --r-button: var(--r-sm);
+  --r-control: var(--r-sm);
+  --r-icon: 10px;
   --r-pill: 999px;
-  --shadow-xs: 0 3px 12px rgba(53, 63, 125, 0.05);
-  --shadow-sm: 0 8px 24px rgba(55, 65, 130, 0.06);
-  --shadow-md: 0 16px 40px rgba(46, 55, 120, 0.10);
-  --shadow-lg: 0 28px 70px rgba(25, 32, 85, 0.18);
-  --shadow-blue: 0 8px 20px rgba(78, 99, 245, 0.25);
-  --sidebar-w: 270px;
-  --ease: cubic-bezier(.22, .8, .24, 1);
+
+  /* Restrained elevation; decorative colored glows are intentionally removed. */
+  --shadow-xs: 0 1px 2px rgba(23, 32, 51, 0.04);
+  --shadow-sm: 0 4px 12px rgba(23, 32, 51, 0.06);
+  --shadow-md: 0 12px 28px rgba(23, 32, 51, 0.10);
+  --shadow-lg: 0 24px 60px rgba(23, 32, 51, 0.16);
+  --shadow-blue: none;
+
+  --sidebar-w: 264px;
+  --content-max: 1380px;
+  --bars-count: 7;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+
+  --z-topbar: 600;
+  --z-sidebar: 700;
+  --z-dropdown: 1100;
+  --z-dialog: 1200;
+  --z-tooltip: 1500;
+  --z-toast: 2500;
 }

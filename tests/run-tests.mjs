@@ -32,10 +32,12 @@ const {
 } = await import('../src/api/client.js');
 const {
   toPersianDigits, toEnglishDigits, normalizePhone, isValidIranMobile,
-  formatMoney, toJalali, fromJalali, toArray, paginationInfo, todayIso, addDaysIso,
+  formatMoney, sumMoney, averageMoney, divideMoney, multiplyMoney, compareMoney, cleanMoneyString, moneyToApiNumber,
+  toJalali, fromJalali, jalaliMonthLength, toArray, paginationInfo, todayIso, addDaysIso, decodeJwt,
 } = await import('../src/utils/format.js');
 const { ApiError } = await import('../src/api/errors.js');
-const { resetMockDatabase, setMockLatency } = await import('../src/api/mockServer.js');
+const { matchContext, contextFromClaims } = await import('../src/utils/context.js');
+const { resetMockDatabase, setMockLatency, BUILDING_SCOPE_COLLECTIONS, GLOBAL_SCOPE_COLLECTIONS } = await import('../src/api/mockServer.js');
 
 setMockLatency(0);
 setTransportMode('mock');
@@ -114,6 +116,10 @@ await test('قرارداد OpenAPI شامل دقیقاً ۲۷۷ عملیات و 
     assert(op.method && op.path && op.tag, `مشخصات پایه عملیات ${op.id} ناقص است`);
     assert(Array.isArray(op.pathParams) && Array.isArray(op.queryParams), `ساختار پارامترهای ${op.id} صحیح نیست`);
   }
+  for (const key of BUILDING_SCOPE_COLLECTIONS) {
+    for (const record of db[key] || []) assert(record.apartment_id, `رکورد ${key}/${record.id} بدون apartment_id است`);
+  }
+  for (const key of GLOBAL_SCOPE_COLLECTIONS) assert(db[key] !== undefined, `منبع سراسری ${key} در seed وجود ندارد`);
 });
 
 await test('عملیات‌های WebSocket به درستی علامت ws گرفته و آدرس ساخت‌یافته دارند', () => {
@@ -192,10 +198,19 @@ await test('فرآیند ثبت‌نام و بازیابی رمز عبور با 
 });
 
 await test('سرویس تمدید توکن POST /auth/token/refresh/ توکن تازه تولید می‌کند', async () => {
+  const accounts = await runOp('getaccounts', {});
+  const otherApartment = accounts.data?.contexts?.find((context) => context.role === 'manager' && context.apartment_id !== db.contexts.find((item) => item.role === 'manager' && item.apartment_id)?.apartment_id);
+  assert(otherApartment, 'ساختمان دیگر برای آزمون تمدید توکن موجود نیست');
+  await switchRole('manager', { apartment_id: otherApartment.apartment_id });
+  const before = decodeJwt(getAccessToken());
   const refresh = getStoredTokens().refresh;
   assert(refresh, 'توکن بازنشانی در حافظه نیست');
   const res = await runOp('postauth_token_refresh', { body: { refresh } });
   assert(res.data?.access, 'پاسخ refresh فاقد access token است');
+  const after = decodeJwt(res.data.access);
+  assertEq(after.role, before.role, 'تمدید توکن نقش زمینه را تغییر داد');
+  assertEq(after.apartment_id, before.apartment_id, 'تمدید توکن ساختمان زمینه را تغییر داد');
+  assertEq(after.unit_id || null, before.unit_id || null, 'تمدید توکن واحد زمینه را تغییر داد');
   setTokenStore(res.data);
 });
 
@@ -215,6 +230,47 @@ await test('تغییر زمینه حساب به مدیر، مالک، ساکن �
     assertEq(ctx.data?.role, r, `زمینه فعال نقش ${r} نشان نداد`);
   }
   await switchRole('manager', { apartment_id: pool.apartmentId });
+});
+
+await test('matching زمینهClaims را بر زمینهٔ نامرتبط ارجح می‌داند و واحد ناموجود را fallback نمی‌کند', async () => {
+  const managerApt2 = pool.contexts.find((context) => context.role === 'manager' && context.apartment_id !== pool.apartmentId);
+  const residentContext = pool.contexts.find((context) => context.role === 'resident' && context.unit_id);
+  assert(managerApt2 && residentContext, 'زمینه‌های آزمون برای matching کامل نیستند');
+  const matched = matchContext(pool.contexts, { role: 'manager', apartment_id: managerApt2.apartment_id, unit_id: null });
+  assertEq(matched?.apartment_id, managerApt2.apartment_id, 'ساختمان فعال در matching اشتباه انتخاب شد');
+  assertEq(matchContext(pool.contexts, { role: 'resident', apartment_id: residentContext.apartment_id, unit_id: 'missing-unit' }), null, 'واحد ناموجود به زمینهٔ دیگر fallback شد');
+  assertEq(contextFromClaims({ role: 'resident', apartment_id: residentContext.apartment_id, unit_id: 'missing-unit' }).unit_id, 'missing-unit', 'claims نامعتبر در fallback حفظ نشد');
+
+  const originalTokens = getStoredTokens();
+  try {
+    const claims = decodeJwt(originalTokens.access) || {};
+    const payload = { ...claims, role: 'resident', apartment_id: residentContext.apartment_id, unit_id: 'missing-unit', exp: Math.floor(Date.now() / 1000) + 3600 };
+    const access = `test.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.test`;
+    setTokenStore({ access, refresh: originalTokens.refresh });
+    const context = await runOp('getaccounts_context', {});
+    assertEq(context.data?.unit_id, 'missing-unit', 'سرویس context واحد ناموجود را با واحد دیگر جایگزین کرد');
+    const occupancy = await runOp('getreports_occupancy', {});
+    assertEq(occupancy.data?.total_units, 0, 'واحد ناموجود به واحد ساکن دیگر محدود شد');
+    await expectStatus(() => runOp('postaccounts_context_switch', { body: { role: 'resident', apartment_id: residentContext.apartment_id, unit_id: null } }), 403, 'واحد null نباید به واحد دیگر fallback شود');
+
+    const useClaims = async (patch) => {
+      const payload = { ...claims, ...patch, exp: Math.floor(Date.now() / 1000) + 3600 };
+      const token = `test.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.test`;
+      setTokenStore({ access: token, refresh: originalTokens.refresh });
+    };
+    await useClaims({ role: 'resident', apartment_id: residentContext.apartment_id, unit_id: null });
+    const nullUnitBills = await runOp('getresident_bills', {});
+    assertEq(toArray(nullUnitBills.data).length, 0, 'واحد null ساکن به واحد قبلی fallback شد');
+    const nullUnitOccupancy = await runOp('getreports_occupancy', {});
+    assertEq(nullUnitOccupancy.data?.total_units, 0, 'واحد null ساکن گزارش واحد دیگر را نشان داد');
+
+    await useClaims({ role: 'manager', apartment_id: null, unit_id: null });
+    const nullApartmentUnits = await runOp('getmanager_units', {});
+    assertEq(toArray(nullApartmentUnits.data).length, 0, 'مدیر با ساختمان null به همه ساختمان‌ها دسترسی پیدا کرد');
+  } finally {
+    setTokenStore(originalTokens);
+    await switchRole('manager', { apartment_id: pool.apartmentId });
+  }
 });
 
 await test('سه سرویس مدیریتی GET /admin/ برای مدیر عادی پاسخ 403 Forbidden برمی‌گردانند', async () => {
@@ -251,6 +307,13 @@ await test('sanitizeBody فیلدهای اضافی را حذف و نوع‌ها 
   assert(!('admin_override' in cleanExp) && !('randomField' in cleanExp), 'فیلد خارج از قرارداد پاکسازی نشد');
   assertEq(cleanExp.amount, 15000, 'رشته عددی فارسی به عدد ۱۵۰۰۰ تبدیل نشد');
   assertEq(cleanExp.title, 'خرج آزمون');
+  assertEq(sanitizeBody(operationMap.postexpenses, { amount: '۱۲۳۴٫۵۰' }).amount, 1234.5, 'اعشار فارسی بدون افت دقت تبدیل نشد');
+  let invalidNumberRejected = false;
+  try { sanitizeBody(operationMap.postexpenses, { amount: 'مبلغ نامعتبر' }); } catch (error) { invalidNumberRejected = error?.status === 400; }
+  assert(invalidNumberRejected, 'مقدار عددی نامعتبر نباید بی‌صدا به API فرستاده شود');
+  let unsafeNumberRejected = false;
+  try { sanitizeBody(operationMap.postexpenses, { amount: '9007199254740993' }); } catch (error) { unsafeNumberRejected = error?.status === 400; }
+  assert(unsafeNumberRejected, 'عدد غیرایمن نباید در API گرد شود');
 
   const cleanBool = sanitizeBody(operationMap.postfunds, { title: 'صندوق تست', is_active: 'false', fund_type: 'reserve' });
   assertEq(cleanBool.is_active, false, 'رشته false باید به boolean false تبدیل شود');
@@ -280,10 +343,34 @@ await test('توابع کمکی قالب‌بندی، اعداد فارسی، ت
   assert(isValidIranMobile('۰۹۱۲۳۴۵۶۷۸۹') && !isValidIranMobile('12345'));
   const money = formatMoney(1234567, 'IRR');
   assert(money.includes('ریال') && money.includes('۷'), `formatMoney خروجی نامعتبر داشت: ${money}`);
+  assert(formatMoney('1000000.50').includes('۵۰'), 'دقت اعشاری مبلغ در نمایش حفظ نشد');
+  assertEq(sumMoney(['0.1', '0.2']), '0.3', 'جمع اعشاری مبالغ دقیق نیست');
+  assertEq(sumMoney(['9007199254740993', '1']), '9007199254740994', 'جمع مبالغ بزرگ بدون از دست رفتن دقت انجام نشد');
+  assertEq(averageMoney(['100', '101']), '101', 'میانگین مبالغ با گرد کردن مشخص محاسبه نشد');
+  assertEq(averageMoney(['0.1', '0.2'], 2), '0.15', 'میانگین اعشاری با مقیاس صحیح محاسبه نشد');
+  assertEq(divideMoney('100', 3, 2), '33.33', 'تقسیم دقیق مبلغ درست نیست');
+  assertEq(divideMoney('1', '0.5', 2), '2.00', 'تقسیم بر مقسوم‌علیه اعشاری درست نیست');
+  assertEq(divideMoney('0.3', '0.2', 2), '1.50', 'تقسیم دو اعشار با مقیاس صحیح انجام نشد');
+  assertEq(divideMoney('-2', '3', 2), '-0.67', 'گرد کردن منفی باید از صفر دور شود');
+  assertEq(divideMoney('0.1', '0.2', 0), '1', 'گرد کردن نیم باید از صفر دور شود');
+  assertEq(multiplyMoney('0.1', '0.2'), '0.02', 'ضرب دقیق مبالغ درست نیست');
+  assertEq(compareMoney('0.10', '0.1'), 0, 'مقایسهٔ اعشاری معادل اشتباه است');
+  assertEq(cleanMoneyString('۱۲۳,۴۵۶.۷۸۹', 2), '123456.78', 'ورودی مالی فارسی به رشته دقیق تبدیل نشد');
+  assertEq(cleanMoneyString('-۱۲۳٫۴۵', 2), '-123.45', 'مبلغ منفی در ورودی حفظ نشد');
+  assertEq(moneyToApiNumber('1.2300'), 1.23, 'تبدیل بدون افت دقت به نوع عددی API انجام نشد');
+  let unsafeRejected = false;
+  try { moneyToApiNumber('9007199254740993'); } catch { unsafeRejected = true; }
+  assert(unsafeRejected, 'مبلغی که در نوع عددی API دقتش از دست می‌رود نباید بی‌صدا گرد شود');
 
   const dt = fromJalali(1405, 2, 15);
   const back = toJalali(dt);
   assert(back && back.jy === 1405 && back.jm === 2 && back.jd === 15, `تبدیل میلادی-جلالی رفت و برگشت اشتباه بود: ${JSON.stringify(back)}`);
+  assertEq(jalaliMonthLength(1404, 12), 29, 'اسفند سال کبیسه باید ۲۹ روز باشد');
+  assertEq(jalaliMonthLength(1403, 12), 30, 'اسفند سال غیرکبیسه باید ۳۰ روز باشد');
+  assertEq(jalaliMonthLength(1405, 6), 31, 'ماه ششم باید ۳۱ روز باشد');
+  assertEq(jalaliMonthLength(1405, 7), 30, 'ماه هفتم باید ۳۰ روز باشد');
+  const leapStart = fromJalali(1405, 1, 1);
+  assertEq(toJalali(leapStart), { jy: 1405, jm: 1, jd: 1 }, 'آغاز سال جلالی رفت و برگشت درستی ندارد');
 
   assertEq(toArray([{ id: 1 }]), [{ id: 1 }]);
   assertEq(toArray({ items: [{ id: 2 }] }), [{ id: 2 }]);
@@ -762,6 +849,96 @@ await test('داشبورد مدیر (Manager dashboard): خلاصه و فهرس�
   await runOp('getmanager_dashboard', { query: { page: 1, page_size: 50 } });
   await runOp('getmanager_units_summary', { query: { page: 1, page_size: 50 } });
   await runOp('getmanager_notifications', { query: { page: 1, page_size: 50 } });
+});
+
+await test('گزارش‌ها و داشبورد به ساختمان، مالک و واحد فعال محدود می‌شوند', async () => {
+  try {
+    const otherApartment = db.apartments.find((apartment) => apartment.id !== pool.apartmentId);
+    assert(otherApartment, 'ساختمان دوم برای آزمون محدوده لازم است');
+    const otherUnits = db.units.filter((unit) => unit.apartment_id === otherApartment.id);
+    await switchRole('manager', { apartment_id: otherApartment.id });
+    const dashboard = await runOp('getapartments_apartment_id_dashboard', { pathParams: { apartment_id: otherApartment.id } });
+    const occupancy = await runOp('getreports_occupancy', {});
+    const financial = await runOp('getreports_financial', {});
+    const otherUnitIds = new Set(otherUnits.map((unit) => unit.id));
+    const expectedCharges = sumMoney(db.bills.filter((bill) => otherUnitIds.has(bill.unit_id)).map((bill) => bill.amount || bill.total_amount || 0));
+    assertEq(dashboard.data.total_units, otherUnits.length, 'داشبورد ساختمان شناسه مسیر را نادیده گرفته است');
+    assertEq(dashboard.data.properties, 1, 'داشبورد ساختمان باید یک ساختمان گزارش دهد');
+    assertEq(occupancy.data.total_units, otherUnits.length, 'گزارش اشغال به ساختمان فعال محدود نشده است');
+    assert(compareMoney(financial.data.total_charge, expectedCharges) === 0, 'گزارش مالی قبوض ساختمان دیگر را شامل شده است');
+    assertEq(dashboard.data.maint_request, db.tickets.filter((ticket) => otherUnitIds.has(ticket.unit_id)).length, 'درخواست‌های ساختمان دیگر در داشبورد شمارش شده‌اند');
+
+    await switchRole('owner');
+    const ownerUnits = db.units.filter((unit) => unit.owner_user_id === db.activeUserId);
+    const ownerUnitIds = new Set(ownerUnits.map((unit) => unit.id));
+    const ownerFinancial = await runOp('getreports_financial', {});
+    const ownerOccupancy = await runOp('getreports_occupancy', {});
+    const expectedOwnerCharges = sumMoney(db.bills.filter((bill) => ownerUnitIds.has(bill.unit_id)).map((bill) => bill.amount || bill.total_amount || 0));
+    assert(compareMoney(ownerFinancial.data.total_charge, expectedOwnerCharges) === 0, 'گزارش مالک شامل قبوض واحدهای دیگر شده است');
+    assertEq(ownerOccupancy.data.total_units, ownerUnits.length, 'گزارش اشغال مالک شامل واحدهای دیگر شده است');
+
+    await switchRole('resident', { unit_id: pool.residentUnitId });
+    const residentUnitIds = new Set([pool.residentUnitId]);
+    const residentFinancial = await runOp('getreports_financial', {});
+    const residentOccupancy = await runOp('getreports_occupancy', {});
+    const expectedResidentCharges = sumMoney(db.bills.filter((bill) => residentUnitIds.has(bill.unit_id)).map((bill) => bill.amount || bill.total_amount || 0));
+    assert(compareMoney(residentFinancial.data.total_charge, expectedResidentCharges) === 0, 'گزارش ساکن شامل قبوض واحدهای دیگر شده است');
+    assertEq(residentOccupancy.data.total_units, 1, 'گزارش اشغال ساکن باید فقط واحد خودش را شامل شود');
+  } finally {
+    await switchRole('manager', { apartment_id: pool.apartmentId });
+  }
+});
+
+await test('مرز ساختمان در فهرست، جزئیات و نوشتن از نشت داده و تغییر رکورد دیگر جلوگیری می‌کند', async () => {
+  const originalApartmentId = pool.apartmentId;
+  const otherApartment = db.apartments.find((apartment) => apartment.id !== originalApartmentId);
+  assert(otherApartment, 'ساختمان دوم برای آزمون مرزبانی موجود نیست');
+  const otherUnit = db.units.find((unit) => unit.apartment_id === otherApartment.id);
+  assert(otherUnit && pool.unitId && pool.billId, 'شناسه‌های واحد و قبض مرزبانی موجود نیستند');
+  const originalLateFees = (await runOp('getsettings_late_fees', {})).data?.late_penalty_percentage;
+  const globalOperationIds = ['getmaintenance_categories', 'getpolls_categories', 'getwallet_transactions', 'getnotifications_preferences', 'getchat_members'];
+  const globalBefore = new Map();
+  for (const id of globalOperationIds) globalBefore.set(id, JSON.stringify((await runOp(id, {})).data));
+  try {
+    await switchRole('manager', { apartment_id: otherApartment.id });
+    for (const id of globalOperationIds) assertEq(JSON.stringify((await runOp(id, {})).data), globalBefore.get(id), `منبع سراسری ${id} در ساختمان دیگر متفاوت شد`);
+    const bills = toArray((await runOp('getbills', { query: { page: 1, page_size: 200 } })).data);
+    assert(bills.every((bill) => bill.unit_id === otherUnit.id || db.units.find((unit) => unit.id === bill.unit_id)?.apartment_id === otherApartment.id), 'فهرست قبوض ساختمان دیگر را نشان می‌دهد');
+    const tickets = toArray((await runOp('getmaintenance_tickets', { query: { page: 1, limit: 200 } })).data);
+    assert(tickets.every((ticket) => db.units.find((unit) => unit.id === ticket.unit_id)?.apartment_id === otherApartment.id), 'فهرست تعمیرات ساختمان دیگر را نشان می‌دهد');
+    await expectStatus(() => runOp('getbills_id', { pathParams: { id: pool.billId } }), 403, 'جزئیات قبض ساختمان دیگر');
+    await expectStatus(() => runOp('putmanager_units_unit_id', { pathParams: { unit_id: pool.unitId }, body: { title: 'تغییر غیرمجاز' } }), 403, 'ویرایش واحد ساختمان دیگر');
+
+    const created = await runOp('postamenities', { body: { name: 'امکانات مرزبانی ساختمان دوم', description: 'ثبت آزمایشی', fee_amount: '1.25', cost: '1.25', rules: '', is_active: true } });
+    assertEq(created.data?.apartment_id, otherApartment.id, 'امکانات جدید با ساختمان فعال مهر نشده است');
+    const otherAmenities = toArray((await runOp('getamenities', { query: { page: 1, limit: 100 } })).data);
+    assert(otherAmenities.some((item) => item.id === created.data.id), 'رکورد جدید ساختمان دوم در فهرست همان ساختمان دیده نمی‌شود');
+    await switchRole('manager', { apartment_id: originalApartmentId });
+    const originalAmenities = toArray((await runOp('getamenities', { query: { page: 1, limit: 100 } })).data);
+    assert(!originalAmenities.some((item) => item.id === created.data.id), 'رکورد ساختمان دوم به فهرست ساختمان اول نشت کرده است');
+    await switchRole('manager', { apartment_id: otherApartment.id });
+    await runOp('deleteamenities_id', { pathParams: { id: created.data.id } });
+
+    const originalBill = db.bills.find((bill) => bill.id === pool.billId);
+    await expectStatus(() => runOp('postbills_inquiry', { body: { code: originalBill.code } }), 403, 'استعلام قبض ساختمان دیگر');
+    const otherLateFees = (await runOp('getsettings_late_fees', {})).data?.late_penalty_percentage;
+    await runOp('putsettings_late_fees', { body: { late_penalty_percentage: 2.25 } });
+    await switchRole('manager', { apartment_id: originalApartmentId });
+    assertEq((await runOp('getsettings_late_fees', {})).data?.late_penalty_percentage, originalLateFees, 'تنظیمات ساختمان دوم به ساختمان اول نشت کرد');
+    await switchRole('manager', { apartment_id: otherApartment.id });
+    assertEq((await runOp('getsettings_late_fees', {})).data?.late_penalty_percentage, 2.25, 'تنظیمات ساختمان دوم ذخیره نشد');
+    await runOp('putsettings_late_fees', { body: { late_penalty_percentage: otherLateFees } });
+
+    const startsAt = new Date(Date.now() + 86400000).toISOString();
+    const endsAt = new Date(Date.now() + 90000000).toISOString();
+    await expectStatus(() => runOp('postbookings', { body: { amenity_id: db.amenities[0].id, unit_id: otherUnit.id, starts_at: startsAt, ends_at: endsAt } }), 403, 'رزرو با امکان ساختمان دیگر');
+    const privateRoom = db.rooms.find((room) => room.room_type === 'private');
+    assert(privateRoom, 'اتاق خصوصی برای آزمون مرزبانی موجود نیست');
+    await expectStatus(() => runOp('postchat_rooms_private', { body: { user_id: privateRoom.peer_id || privateRoom.user_id } }), 403, 'بازیابی اتاق خصوصی ساختمان دیگر');
+    await expectStatus(() => runOp('postfunds_transfers', { body: { amount: '100', fund_type: db.funds[0].id } }), 403, 'انتقال از صندوق ساختمان دیگر');
+  } finally {
+    await switchRole('manager', { apartment_id: originalApartmentId });
+  }
 });
 
 await test('پیام‌رسان (Messenger): اتاق‌ها، ساخت گروه، چت خصوصی، پیام، حذف چندتایی پیام، پیوست Multipart و حذف اتاق', async () => {

@@ -49,7 +49,7 @@ export default function ProfilePage() {
         <div className="row wrap gap-18" style={{ alignItems: 'center' }}>
           <div className="profile-avatar-ring" style={{ position: 'relative' }}>
             <Avatar name={`${p.first_name || ''} ${p.last_name || ''}`} size="xl" src={avatarPreview || p.avatar} />
-            <button type="button" className="icon-btn" style={{ position: 'absolute', bottom: 0, left: -4, background: '#4e63f5', color: '#fff', width: 32, height: 32 }} onClick={() => fileRef.current?.click()} title="تغییر عکس پروفایل">
+            <button type="button" className="icon-btn" style={{ position: 'absolute', bottom: 0, insetInlineEnd: -4, background: 'var(--primary)', color: 'var(--white)', width: 32, height: 32 }} onClick={() => fileRef.current?.click()} title="تغییر عکس پروفایل">
               <Camera size={16} />
             </button>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickAvatar} disabled={avatarBusy} />

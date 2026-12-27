@@ -54,7 +54,7 @@ export default function HealthPage() {
           return (
             <div className="health-card stack" key={p.id} style={{ alignItems: 'center' }}>
               <div className={`health-dot ${r.loading || !r.status && r.ok !== false ? '' : r.ok ? 'ok' : 'fail'}`} style={{ margin: 0 }} />
-              <Icon size={24} color="#4e63f5" />
+              <Icon size={24} color="var(--primary)" />
               <div className="fw-800 fs-14">{p.title}</div>
               <p className="muted small" style={{ fontSize: 11 }}>{p.desc}</p>
               {r.loading ? <Badge tone="gray">در حال ارسال درخواست...</Badge> : (
@@ -76,12 +76,12 @@ export default function HealthPage() {
           {PROBES.map((p) => {
             const r = results[p.id];
             return (
-              <div className="card card-padded" key={p.id} style={{ background: '#fafbff' }}>
+              <div className="card card-padded" key={p.id} style={{ background: 'var(--surface-soft)' }}>
                 <div className="between mb-8">
                   <span className="fw-700 small ltr">{operationMap[p.id]?.path}</span>
                   <Badge tone={r?.ok ? 'mint' : r?.ok === false ? 'red' : 'gray'}>{operationMap[p.id]?.method} {r?.status || '—'}</Badge>
                 </div>
-                {r?.error ? <p className="small" style={{ color: '#d93b50' }}>{r.error}</p> : (
+                {r?.error ? <p className="small" style={{ color: 'var(--red)' }}>{r.error}</p> : (
                   <code className="small" dir="ltr" style={{ display: 'block', wordBreak: 'break-all' }}>
                     {JSON.stringify(r?.data !== undefined ? r.data : (r?.raw ?? '...'))}
                   </code>

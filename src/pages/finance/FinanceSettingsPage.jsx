@@ -6,7 +6,7 @@ import { Modal } from '../../design-system/overlays.jsx';
 import { useList, useQuery, useData } from '../../contexts/DataContext.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
-import { toPersianDigits, formatMoney } from '../../utils/format.js';
+import { toPersianDigits, formatMoney, moneyToApiNumber } from '../../utils/format.js';
 import { COEFFICIENT_OPTS, LATE_PENALTY_TYPE_OPTS } from '../../utils/options.js';
 import { valueLabel } from '../../utils/options.js';
 
@@ -74,8 +74,8 @@ function LateFeesPanel() {
         ]}
         valuesBodyBuilder={(vals) => ({
           late_penalty_type: vals.late_penalty_type || 'percentage',
-          late_penalty_percentage: Number(vals.late_penalty_percentage || 0),
-          late_penalty_fixed_amount: Number(String(vals.late_penalty_fixed_amount || '0').replace(/[^\d.]/g, '')) || 0,
+          late_penalty_percentage: moneyToApiNumber(vals.late_penalty_percentage || 0),
+          late_penalty_fixed_amount: moneyToApiNumber(vals.late_penalty_fixed_amount || 0),
           days_after_deadline: Number(vals.days_after_deadline || 0),
           payment_deadline_days: String(vals.payment_deadline_days || '20'),
         })}

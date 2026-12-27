@@ -122,13 +122,13 @@ function SidebarInner({ effectiveRole, onNavigate, notifCount }) {
           const activeInGroup = group.items.some((it) => it.end ? location.pathname === it.to : location.pathname.startsWith(it.to));
           return (
             <div className="nav-group" key={group.id}>
-              <button type="button" className={`nav-group-trigger ${isOpen ? 'open' : ''} ${activeInGroup ? 'active-group' : ''}`} onClick={() => setOpenMap((m) => ({ ...m, [group.id]: !isOpen }))}>
+              <button type="button" className={`nav-group-trigger ${isOpen ? 'open' : ''} ${activeInGroup ? 'active-group' : ''}`} aria-expanded={isOpen} aria-controls={`nav-group-${group.id}`} onClick={() => setOpenMap((m) => ({ ...m, [group.id]: !isOpen }))}>
                 <GIcon size={17} className="grp-icon" />
                 <span>{group.label}</span>
                 <ChevronDown size={15} className="group-chevron" />
               </button>
               {isOpen && (
-                <div className="nav-group-items">
+                <div className="nav-group-items" id={`nav-group-${group.id}`}>
                   {group.items.map((it) => {
                     const ItIcon = it.icon;
                     return (
@@ -159,7 +159,7 @@ function SidebarInner({ effectiveRole, onNavigate, notifCount }) {
             <div className="sidebar-user-name">{[user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.phone_number || 'کاربر پارتمان'}</div>
             <div className="sidebar-user-role">{user?.phone_number || roleLabel(effectiveRole)}</div>
           </div>
-          <ChevronLeft size={16} className="muted" style={{ cursor: 'pointer' }} onClick={() => navigate('/profile')} />
+          <IconButton icon={ChevronLeft} size="sm" variant="ghost" label="مشاهده پروفایل" onClick={() => navigate('/profile')} />
         </div>
       </div>
       <ContextModal open={ctxModalOpen} onClose={() => setCtxModalOpen(false)} />
@@ -254,7 +254,7 @@ function GlobalSearchModal({ open, onClose }) {
     <Modal open={open} onClose={onClose} title="جست‌وجوی یکپارچه پارتمان" description="جست‌وجو در واحدها، قبض‌ها، شارژها و خدمات ساختمان از طریق سرویس Search." size="md">
       <div className="command-search-box">
         <Search size={19} className="muted" />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="مثلاً: واحد ۱۲، شارژ آذر، آسانسور..." />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="مثلاً: واحد ۱۲، شارژ آذر، آسانسور..." aria-label="جست‌وجوی یکپارچه" />
       </div>
       <div className="command-results">
         {dq.trim().length < 2 && (
@@ -390,17 +390,15 @@ export default function MainLayout() {
               <span className="kbd-hint">Ctrl K</span>
             </button>
             <button type="button" className={`topbar-mode-chip ${isMock ? '' : 'live'}`} onClick={() => navigate('/settings')} title="تغییر حالت اتصال">
-              <span>{isMock ? '●' : '●'}</span>
+              <span aria-hidden="true">●</span>
               <span className="lbl">{isMock ? 'آزمایشی' : 'متصل به سرور'}</span>
             </button>
 
             <Dropdown align="left" trigger={
-              <div style={{ position: 'relative' }}>
-                <IconButton icon={Bell} variant="white" label="اعلان‌ها" badge={unread || null} onClick={() => {}} />
-              </div>
+              <IconButton icon={Bell} variant="white" label="اعلان‌ها" badge={unread || null} />
             } items={notifItems} />
 
-            <Dropdown align="left" trigger={<div><Avatar name={fullName} src={user?.avatar} size="sm" /></div>} items={[
+            <Dropdown align="left" trigger={<button type="button" className="avatar-menu-trigger" aria-label="منوی حساب کاربری"><Avatar name={fullName} src={user?.avatar} size="sm" /></button>} items={[
               { label: 'پروفایل و اطلاعات من', icon: UserCircle2, onClick: () => navigate('/profile') },
               { label: 'تنظیمات و اتصال سرور', icon: Settings, onClick: () => navigate('/settings') },
               { divider: true },
@@ -410,7 +408,7 @@ export default function MainLayout() {
         </header>
 
         {isMock && (
-          <div className="demo-strip" style={{ maxWidth: 1380, marginLeft: 'auto', marginRight: 'auto' }}>
+          <div className="demo-strip">
             <div>
               <strong>حالت موقت آزمایشی فعال است</strong> — پاسخ‌ها بر اساس قرارداد <span className="ltr">openapi.yml</span> و حافظهٔ مرورگر تولید می‌شوند.
             </div>
@@ -425,7 +423,7 @@ export default function MainLayout() {
           </div>
         )}
         <main className="content-wrap page-transition" key={location.pathname}>
-          <Suspense fallback={<div className="stack"><div className="skeleton" style={{ height: 110, borderRadius: 24 }} /><div className="skeleton" style={{ height: 320, borderRadius: 24 }} /></div>}>
+          <Suspense fallback={<div className="stack"><div className="skeleton skeleton-page-header" /><div className="skeleton skeleton-page-body" /></div>}>
             <Outlet />
           </Suspense>
         </main>
@@ -438,7 +436,7 @@ export default function MainLayout() {
         <NavLink to="/bills" className={({ isActive }) => `bn-item ${isActive ? 'active' : ''}`}>
           <ReceiptText size={20} /><span>قبوض</span>
         </NavLink>
-        <button type="button" className="bn-item bn-fab-wrap" style={{ background: 'transparent' }} onClick={() => setQuickOpen(true)}>
+        <button type="button" className="bn-item bn-fab-wrap" onClick={() => setQuickOpen(true)}>
           <span className="bn-fab"><Plus size={24} /></span>
           <small>سریع</small>
         </button>

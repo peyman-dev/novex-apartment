@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ChevronLeft, AlertTriangle } from 'lucide-react';
 import { cx, Button, IconButton } from './primitives.jsx';
@@ -113,25 +113,77 @@ export function Drawer({ open, onClose, title, description, children, footer, si
 
 export function Dropdown({ trigger, items = [], align = 'right', className, children }) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   const ref = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const focusTrigger = () => triggerRef.current?.querySelector('button, a[href], [tabindex]:not([tabindex="-1"])')?.focus?.({ preventScroll: true });
+  const menuItems = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]:not(:disabled)') || [])];
+
   useEffect(() => {
-    if (!open) return;
-    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const onEsc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    if (!open) return undefined;
+    const onDoc = (event) => { if (!ref.current?.contains(event.target)) setOpen(false); };
+    const onEsc = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation?.();
+      setOpen(false);
+      setTimeout(focusTrigger, 0);
+    };
     document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onEsc);
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onEsc); };
+    document.addEventListener('keydown', onEsc, true);
+    const timer = setTimeout(() => menuItems()[0]?.focus?.({ preventScroll: true }), 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onEsc, true);
+    };
+    // The menu ref is populated when the open render commits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const onMenuKeyDown = (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const buttons = menuItems();
+    if (!buttons.length) return;
+    event.preventDefault();
+    const current = buttons.indexOf(document.activeElement);
+    let next = current < 0 ? 0 : current;
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = buttons.length - 1;
+    else if (event.key === 'ArrowDown') next = (current + 1 + buttons.length) % buttons.length;
+    else if (event.key === 'ArrowUp') next = (current - 1 + buttons.length) % buttons.length;
+    else {
+      const rtl = document.documentElement.dir === 'rtl';
+      const direction = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : (rtl ? 1 : -1);
+      next = (current + direction + buttons.length) % buttons.length;
+    }
+    buttons[next]?.focus();
+  };
+
+  const renderedTrigger = React.isValidElement(trigger)
+    ? React.cloneElement(trigger, {
+      'aria-haspopup': 'menu',
+      'aria-expanded': open,
+      'aria-controls': open ? `${id}-menu` : undefined,
+      onClick: (event) => {
+        event.preventDefault();
+        trigger.props.onClick?.(event);
+        setOpen((current) => !current);
+      },
+    })
+    : trigger;
+
   return (
     <div className={cx('dropdown', className)} ref={ref}>
-      <div onClick={(e) => { e.preventDefault(); setOpen((o) => !o); }}>
-        {trigger}
+      <div ref={triggerRef} className="dropdown-trigger" onClick={!React.isValidElement(trigger) ? (event) => { event.preventDefault(); setOpen((current) => !current); } : undefined}>
+        {renderedTrigger}
       </div>
       {open && (
-        <div className={cx('dropdown-menu', `dropdown-${align}`)} role="menu">
+        <div id={`${id}-menu`} ref={menuRef} className={cx('dropdown-menu', `dropdown-${align}`)} role="menu" aria-label="منوی موارد" onKeyDown={onMenuKeyDown}>
           {items.map((it, i) => it.divider ? <hr className="dropdown-divider" key={`d-${i}`} /> : (
             <button type="button" key={it.label || i} className={cx('dropdown-item', it.danger && 'danger')} disabled={it.disabled} onClick={() => { setOpen(false); it.onClick?.(); }} role="menuitem">
-              {it.icon && <it.icon size={16} />}<span>{it.label}</span>{it.badge && <span className="dropdown-badge">{it.badge}</span>}
+              {it.icon && <it.icon size={16} aria-hidden="true" />}<span>{it.label}</span>{it.badge && <span className="dropdown-badge">{it.badge}</span>}
             </button>
           ))}
           {children}

@@ -10,7 +10,7 @@ import { SectionCard, StatCard, Button, Badge, StatusBadge, ProgressBar, Skeleto
 import { DataTable, Tabs } from '../../design-system/data.jsx';
 import { BuildingArt } from '../../assets/BuildingArt.jsx';
 import { BarsChart, DonutChart, moneyCell, dateCell } from '../../components/common.jsx';
-import { formatMoney, formatNumber, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS } from '../../utils/format.js';
+import { formatMoney, formatNumber, sumMoney, divideMoney, multiplyMoney, compareMoney, toPersianDigits, timeAgo, itemTitle, toJalali, JALALI_MONTHS } from '../../utils/format.js';
 import { roleLabel, statusLabel } from '../../utils/labels.js';
 import { valueLabel } from '../../utils/options.js';
 
@@ -27,6 +27,16 @@ function useHero(activeContext, user) {
   return { name, ctxTitle };
 }
 
+function percentOf(part, total, precision = 0) {
+  try {
+    return compareMoney(total, 0) > 0
+      ? divideMoney(multiplyMoney(part, '100'), total, precision)
+      : '0';
+  } catch {
+    return '0';
+  }
+}
+
 function ManagerDashboard({ isPlatform }) {
   const { activeContext, effectiveRole, user, switchContext } = useAuth();
   const navigate = useNavigate();
@@ -36,21 +46,50 @@ function ManagerDashboard({ isPlatform }) {
   const dashQ = useQuery('getapartments_apartment_id_dashboard', { params: { apartment_id: aptId }, enabled: Boolean(aptId), ttl: 20000 });
   const feedQ = useList('getmanager_dashboard', { params: { page: 1, limit: 10 } });
   const billsQ = useList('getbills', { params: { page: 1, page_size: 6, limit: 6 } });
+  const platformBillsQ = useList('getbills', { params: { page: 1, page_size: 200, limit: 200 }, enabled: isPlatform });
   const adminQ = useQuery('getadmin_overview', { enabled: isPlatform && effectiveRole === 'super_admin', ttl: 20000 });
   const ticketsQ = useList('getmaintenance_tickets', { params: { page: 1, limit: 100 } });
-  const tenantsSummary = useList('getmanager_units_summary', { params: { page: 1, limit: 1 } });
+  const tenantsSummary = useList('getmanager_units_summary', { params: { page: 1, limit: isPlatform ? 100 : 1 } });
 
-  const m = dashQ.data && typeof dashQ.data === 'object' ? dashQ.data : {};
+  const baseMetrics = dashQ.data && typeof dashQ.data === 'object' ? dashQ.data : {};
+  const platformUnits = tenantsSummary.items;
+  const platformBills = platformBillsQ.items;
+  const platformPaidBills = platformBills.filter((bill) => bill.status === 'paid');
+  const platformCollected = sumMoney(platformPaidBills.map((bill) => bill.amount ?? bill.total_amount ?? 0));
+  const platformTotalCharge = sumMoney(platformBills.map((bill) => bill.amount ?? bill.total_amount ?? 0));
+  const platformOccupied = platformUnits.filter((unit) => unit.status !== 'vacant' && unit.status !== 'inactive').length;
+  const platformTicketsOpen = ticketsQ.items.filter((ticket) => ['open', 'in_progress', 'waiting'].includes(ticket.status)).length;
+  const platformMetrics = isPlatform && platformBillsQ.data && tenantsSummary.data && ticketsQ.data ? {
+    total_units: platformUnits.length || tenantsSummary.count || 0,
+    occupied_units: platformOccupied,
+    occupied: platformOccupied,
+    vacant_units: Math.max(0, (platformUnits.length || tenantsSummary.count || 0) - platformOccupied),
+    collected_amount: platformCollected,
+    rent_collected: platformCollected,
+    total_charge: platformTotalCharge,
+    collection_rate: percentOf(platformCollected, platformTotalCharge),
+    total_bills_count: platformBills.length || billsQ.count || 0,
+    collected_count: platformPaidBills.length,
+    maintenance_open: platformTicketsOpen,
+    maint_request: ticketsQ.items.length,
+  } : null;
+  const m = platformMetrics ? { ...baseMetrics, ...platformMetrics } : baseMetrics;
   const unpaidBills = billsQ.items.filter((b) => b.status !== 'paid');
+  const unpaidCount = m.total_bills_count !== undefined && m.collected_count !== undefined
+    ? Math.max(0, Number(m.total_bills_count) - Number(m.collected_count))
+    : unpaidBills.length;
   const chartData = Array.isArray(m.monthly_occupancy) ? m.monthly_occupancy : [];
   const recentItems = useMemo(() => {
     if (Array.isArray(m.recent_activity) && m.recent_activity.length) return m.recent_activity;
     return feedQ.items;
   }, [m.recent_activity, feedQ.items]);
 
-  const occupancy = Number(m.occupancy_rate ?? m.occupied ?? 0);
   const occupied = Number(m.occupied_units ?? m.occupied ?? 0);
   const vacant = Number(m.vacant_units ?? 0);
+  const occupancyTotal = sumMoney([occupied, vacant]);
+  const occupancyRate = percentOf(occupied, occupancyTotal);
+  const collectedAmount = m.collected_amount ?? m.rent_collected ?? 0;
+  const collectionRate = m.collection_rate ?? percentOf(collectedAmount, m.total_charge || 0);
 
   return (
     <div className="stack-lg">
@@ -81,8 +120,8 @@ function ManagerDashboard({ isPlatform }) {
 
       <div className="grid-4 gap-16">
         <StatCard icon={Building2} label="کل واحدها" value={toPersianDigits(m.total_units || m.units || tenantsSummary.count || 0)} meta={`${toPersianDigits(occupied)} واحد مستقر`} tone="blue" onClick={() => navigate('/units')} />
-        <StatCard icon={Wallet} label="وصولی شارژ ماه" value={formatMoney(m.collected_amount || m.rent_collected || 0)} meta={`نرخ وصول ${toPersianDigits(occupancy)}٪`} tone="mint" onClick={() => navigate('/bills')} />
-        <StatCard icon={FileWarning} label="قبوض پرداخت‌نشده" value={toPersianDigits(unpaidBills.length)} meta={`از ${toPersianDigits(m.total_bills_count || billsQ.count || 0)} صورتحساب ثبت‌شده`} tone="amber" onClick={() => navigate('/bills')} />
+        <StatCard icon={Wallet} label="وصولی شارژ" value={formatMoney(collectedAmount)} meta={`نرخ وصول ${toPersianDigits(collectionRate)}٪`} tone="mint" onClick={() => navigate('/bills')} />
+        <StatCard icon={FileWarning} label="قبوض پرداخت‌نشده" value={toPersianDigits(unpaidCount)} meta={`از ${toPersianDigits(m.total_bills_count || billsQ.count || 0)} صورتحساب ثبت‌شده`} tone="amber" onClick={() => navigate('/bills')} />
         <StatCard icon={Wrench} label="درخواست‌های باز تعمیرات" value={toPersianDigits(m.maintenance_open ?? ticketsQ.items.filter((t) => t.status === 'open').length)} meta={`${toPersianDigits(ticketsQ.items.length || m.maint_request || 0)} درخواست کل`} tone="purple" onClick={() => navigate('/maintenance')} />
       </div>
 
@@ -98,11 +137,11 @@ function ManagerDashboard({ isPlatform }) {
 
         <SectionCard title="وضعیت تسهیم واحدها" subtitle="پر / خالی در ساختمان فعلی" icon={Building2}>
           <DonutChart
-            centerValue={`${toPersianDigits(Math.round((occupied / Math.max(occupied + vacant, 1)) * 100))}٪`}
+            centerValue={`${toPersianDigits(occupancyRate)}٪`}
             centerLabel="نرخ اشغال"
             items={[
-              { label: 'واحدهای مستقر', value: occupied || 0, color: '#4e63f5' },
-              { label: 'واحدهای خالی', value: vacant || 0, color: '#14a986' },
+              { label: 'واحدهای مستقر', value: occupied || 0, color: 'var(--primary)' },
+              { label: 'واحدهای خالی', value: vacant || 0, color: 'var(--success)' },
             ]}
           />
           <div className="mt-12 stack">
@@ -171,8 +210,8 @@ function OwnerDashboard() {
 
   const allBills = billsQ.items.length ? billsQ.items : dashQ.items;
   const unpaid = allBills.filter((b) => b.status !== 'paid');
-  const debt = unpaid.reduce((s, b) => s + Number(b.amount || b.total_amount || 0), 0);
-  const paidAmount = allBills.filter((b) => b.status === 'paid').reduce((s, b) => s + Number(b.amount || b.total_amount || 0), 0);
+  const debt = sumMoney(unpaid.map((b) => b.amount || b.total_amount || 0));
+  const paidAmount = sumMoney(allBills.filter((b) => b.status === 'paid').map((b) => b.amount || b.total_amount || 0));
 
   return (
     <div className="stack-lg">
@@ -213,7 +252,7 @@ function OwnerDashboard() {
           {reportQ.items.length ? (
             <div className="stack">
               {reportQ.items.slice(0, 6).map((u) => (
-                <div key={u.id} className="p-12 card-flat" style={{ background: '#fafbff', borderRadius: 14, padding: 12 }}>
+                <div key={u.id} className="p-12 card-flat" style={{ background: 'var(--surface-soft)', borderRadius: 14, padding: 12 }}>
                   <div className="between"><strong className="fs-13">{u.unit_title || u.title}</strong><span className="primary-text fw-700">{formatMoney(u.debt || 0)}</span></div>
                   <div className="muted small mt-4">{u.resident_name || 'بدون ساکن'} {u.owner_phone ? `• مالک: ${u.owner_phone}` : ''}</div>
                 </div>
@@ -238,23 +277,23 @@ function ResidentDashboard() {
   const pollsQ = useList('getpolls', { params: { page: 1, page_size: 10 } });
 
   const unpaid = billsQ.items.filter((b) => b.status !== 'paid');
-  const debt = unpaid.reduce((s, b) => s + Number(b.amount || b.total_amount || 0), 0);
+  const debt = sumMoney(unpaid.map((b) => b.amount || b.total_amount || 0));
   const monthly = useMemo(() => {
     const buckets = new Map();
     const touch = (dInput) => {
       const j = toJalali(dInput ? new Date(dInput) : new Date());
       if (!j) return null;
       const k = j.jy * 100 + j.jm;
-      if (!buckets.has(k)) buckets.set(k, { label: JALALI_MONTHS[j.jm - 1] || `${j.jm}`, billed: 0, paid: 0 });
+      if (!buckets.has(k)) buckets.set(k, { label: JALALI_MONTHS[j.jm - 1] || `${j.jm}`, billed: '0', paid: '0' });
       return buckets.get(k);
     };
     for (const b of billsQ.items) {
       const row = touch(b.due_date || b.created_at);
-      if (row) row.billed += Number(b.amount || b.total_amount || 0);
+      if (row) row.billed = sumMoney([row.billed, b.amount || b.total_amount || 0]);
     }
     for (const h of historyQ.items) {
       const row = touch(h.paid_at || h.paid_date || h.updated_at || h.due_date || h.created_at);
-      if (row) row.paid += Number(h.amount || h.total_amount || 0);
+      if (row) row.paid = sumMoney([row.paid, h.amount || h.total_amount || 0]);
     }
     return [...buckets.entries()].sort((a, b) => a[0] - b[0]).slice(-6).map(([, v]) => v);
   }, [billsQ.items, historyQ.items]);
@@ -287,8 +326,8 @@ function ResidentDashboard() {
           <BarsChart
             data={monthly}
             suffix=""
-            series={[{ key: 'paid', label: 'پرداخت‌شده', color: '#14a986' }, { key: 'billed', label: 'مبلغ قبوض', color: '#4e63f5' }]}
-            axisFormatter={(v) => `${toPersianDigits(Number((v / 1000000).toFixed(1)))} م`}
+            series={[{ key: 'paid', label: 'پرداخت‌شده', color: 'var(--success)' }, { key: 'billed', label: 'مبلغ قبوض', color: 'var(--primary)' }]}
+            axisFormatter={(v) => `${toPersianDigits(divideMoney(v, '1000000', 1).replace(/\.0$/, ''))} م`}
             valueFormatter={(v) => formatMoney(v)}
           />
         </SectionCard>

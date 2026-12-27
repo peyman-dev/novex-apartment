@@ -8,12 +8,26 @@ import { fieldLabel, statusLabel } from '../utils/labels.js';
 export function Tabs({ items = [], value, active, onChange, className, variant = 'line' }) {
   const selected = value ?? active ?? items[0]?.id;
   return (
-    <div className={cx('tabs', `tabs-${variant}`, className)} role="tablist">
+    <div className={cx('tabs', `tabs-${variant}`, className)} role="tablist" onKeyDown={(event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]:not(:disabled)')];
+      if (!tabs.length) return;
+      const current = tabs.indexOf(document.activeElement);
+      const rtl = document.documentElement.dir === 'rtl';
+      const start = current < 0 ? 0 : current;
+      let next = start;
+      if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else next = (start + (event.key === 'ArrowRight' ? (rtl ? -1 : 1) : (rtl ? 1 : -1)) + tabs.length) % tabs.length;
+      tabs[next]?.focus();
+      tabs[next]?.click();
+    }}>
       {items.map((item) => {
         const Icon = item.icon;
         const isActive = selected === item.id || String(selected) === String(item.id);
         return (
-          <button type="button" role="tab" aria-selected={isActive} key={item.id} className={cx('tab-btn', isActive && 'active')} onClick={() => onChange?.(item.id)}>
+          <button type="button" role="tab" aria-selected={isActive} tabIndex={isActive ? 0 : -1} key={item.id} className={cx('tab-btn', isActive && 'active')} onClick={() => onChange?.(item.id)}>
             {Icon && <Icon size={16} />}<span>{item.label}</span>{item.count !== undefined && item.count !== null && <span className="tab-count">{formatNumber(item.count)}</span>}
           </button>
         );
@@ -25,7 +39,7 @@ export function Tabs({ items = [], value, active, onChange, className, variant =
 export function SegmentedControl({ options = [], value, onChange, className }) {
   return (
     <div className={cx('segmented', className)} role="group">
-      {options.map((o) => <button type="button" key={o.value ?? o.id} className={cx((o.value ?? o.id) === value && 'active')} onClick={() => onChange?.(o.value ?? o.id)}>{o.label}</button>)}
+      {options.map((o) => <button type="button" key={o.value ?? o.id} aria-pressed={(o.value ?? o.id) === value} className={cx((o.value ?? o.id) === value && 'active')} onClick={() => onChange?.(o.value ?? o.id)}>{o.label}</button>)}
     </div>
   );
 }
@@ -36,7 +50,7 @@ export function FilterChips({ items = [], value, onChange, className }) {
       {items.map((item) => {
         const v = typeof item === 'string' ? item : item.value ?? item.id;
         const label = typeof item === 'string' ? item : item.label ?? item.title;
-        return <button type="button" key={v} className={cx('filter-chip', value === v && 'active')} onClick={() => onChange?.(v)}>{label}{typeof item === 'object' && item.count !== undefined && <small>{formatNumber(item.count)}</small>}</button>;
+        return <button type="button" key={v} aria-pressed={value === v} className={cx('filter-chip', value === v && 'active')} onClick={() => onChange?.(v)}>{label}{typeof item === 'object' && item.count !== undefined && <small>{formatNumber(item.count)}</small>}</button>;
       })}
     </div>
   );
@@ -68,7 +82,7 @@ export function Pagination({ data, page, pages, count, limit, onChange, compact 
       <div className="pagination-buttons">
         <button type="button" className="page-btn" disabled={curPage <= 1} onClick={() => go(curPage - 1)} aria-label="صفحه قبل"><ChevronRight size={17} /></button>
         {nums[0] > 1 && <span className="page-ellipsis">…</span>}
-        {nums.map((n) => <button type="button" key={n} className={cx('page-btn', n === curPage && 'active')} onClick={() => go(n)}>{formatNumber(n)}</button>)}
+        {nums.map((n) => <button type="button" key={n} aria-current={n === curPage ? 'page' : undefined} className={cx('page-btn', n === curPage && 'active')} onClick={() => go(n)}>{formatNumber(n)}</button>)}
         {nums[nums.length - 1] < totalPages && <span className="page-ellipsis">…</span>}
         <button type="button" className="page-btn" disabled={curPage >= totalPages} onClick={() => go(curPage + 1)} aria-label="صفحه بعد"><ChevronLeft size={17} /></button>
       </div>
@@ -106,12 +120,20 @@ export function DataTable({ columns = [], rows = [], data, loading = false, erro
   }, [source, sort, sortable, columns]);
 
   if (loading) {
-    return <div className="table-wrap"><div className="skeleton-table">{Array.from({ length: 6 }, (_, i) => <div className="skeleton-row" key={i}><Skeleton width={40} height={40} radius={12} /><Skeleton width={`${42 + (i % 3) * 15}%`} height={14} /><Skeleton width={90} height={26} radius={20} /></div>)}</div></div>;
+    return <div className="table-wrap" role="status" aria-label="در حال بارگذاری اطلاعات"><div className="skeleton-table">{Array.from({ length: 6 }, (_, i) => <div className="skeleton-row" key={i}><Skeleton width={40} height={40} radius={12} /><Skeleton width={`${42 + (i % 3) * 15}%`} height={14} /><Skeleton width={90} height={26} radius={20} /></div>)}</div></div>;
   }
   if (error) return <ErrorState error={error} onRetry={onRetry} compact />;
   if (!source.length) return <EmptyState title={emptyTitle || 'رکوردی ثبت نشده است'} description={emptyDescription || 'با ثبت اولین مورد، اطلاعات این بخش به‌صورت خودکار به‌روزرسانی می‌شود.'} action={emptyAction} />;
 
-  const getKey = (row, i) => rowKey ? (typeof rowKey === 'function' ? rowKey(row) : row[rowKey]) : (row.id ?? row.unit_id ?? i);
+  const getKey = (row, i) => rowKey ? (typeof rowKey === 'function' ? rowKey(row, i) : row[rowKey]) : (row.id ?? row.unit_id ?? i);
+  const rowKeyDown = (row) => (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onRowClick?.(row);
+    }
+  };
+  const clickableProps = (row) => onRowClick ? { tabIndex: 0, onKeyDown: rowKeyDown(row) } : {};
   const cellOf = (col, row, i) => {
     if (col.render) return col.render(row, i);
     const v = col.key.includes('.') ? col.key.split('.').reduce((o, k) => o?.[k], row) : row[col.key];
@@ -125,7 +147,7 @@ export function DataTable({ columns = [], rows = [], data, loading = false, erro
           <thead>
             <tr>
               {columns.map((col, ci) => (
-                <th key={col.key || ci} style={{ width: col.width, textAlign: col.align || 'right' }}>
+                <th key={col.key || ci} aria-sort={sortable && sort.key === col.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined} style={{ width: col.width, textAlign: col.align || 'start' }}>
                   {sortable && col.key && col.key !== '__actions' && col.sortable !== false ? (
                     <button type="button" className="th-sort" onClick={() => setSort((s) => ({ key: col.key, dir: s.key === col.key ? -s.dir : 1 }))}>{col.label}<ArrowUpDown size={13} /></button>
                   ) : col.label}
@@ -135,8 +157,8 @@ export function DataTable({ columns = [], rows = [], data, loading = false, erro
           </thead>
           <tbody>
             {sorted.map((row, i) => (
-              <tr key={getKey(row, i)} className={onRowClick ? 'clickable-row' : ''} onClick={onRowClick ? () => onRowClick(row) : undefined}>
-                {columns.map((col, ci) => <td key={col.key || ci} style={{ textAlign: col.align || 'right' }} className={col.className}>{cellOf(col, row, i)}</td>)}
+              <tr key={getKey(row, i)} className={onRowClick ? 'clickable-row' : ''} onClick={onRowClick ? () => onRowClick(row) : undefined} {...clickableProps(row)}>
+                {columns.map((col, ci) => <td key={col.key || ci} style={{ textAlign: col.align || 'start' }} className={col.className}>{cellOf(col, row, i)}</td>)}
               </tr>
             ))}
           </tbody>
@@ -144,10 +166,10 @@ export function DataTable({ columns = [], rows = [], data, loading = false, erro
       </div>
       <div className="mobile-cards">
         {sorted.map((row, i) => {
-          if (mobileCard) return <div key={getKey(row, i)} className={cx('m-card-wrap', onRowClick && 'clickable-card')} onClick={onRowClick ? () => onRowClick(row) : undefined}>{mobileCard(row, i)}</div>;
+          if (mobileCard) return <div key={getKey(row, i)} className={cx('m-card-wrap', onRowClick && 'clickable-card')} onClick={onRowClick ? () => onRowClick(row) : undefined} {...(onRowClick ? { role: 'button', tabIndex: 0, onKeyDown: rowKeyDown(row) } : {})}>{mobileCard(row, i)}</div>;
           const mainCol = columns[0] || { label: 'مورد', key: 'id' };
           return (
-            <div key={getKey(row, i)} className={cx('m-record-card', onRowClick && 'clickable-card')} onClick={onRowClick ? () => onRowClick(row) : undefined}>
+            <div key={getKey(row, i)} className={cx('m-record-card', onRowClick && 'clickable-card')} onClick={onRowClick ? () => onRowClick(row) : undefined} {...(onRowClick ? { role: 'button', tabIndex: 0, onKeyDown: rowKeyDown(row) } : {})}>
               <div className="m-record-head">
                 <span className="m-record-title">{cellOf(mainCol, row, i)}</span>
                 {columns.length > 1 && <span className="m-record-chevron"><ChevronLeft size={17} /></span>}

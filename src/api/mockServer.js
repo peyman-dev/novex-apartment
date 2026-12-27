@@ -2,7 +2,8 @@
 // It is never used in 'live' transport mode. State is kept in localStorage for convenient demos.
 import contractData from './contractData.js';
 import { ApiError } from './errors.js';
-import { toArray, toEnglishDigits, formatJalali, matchesQuery, todayIso, addDaysIso } from '../utils/format.js';
+import { toArray, toEnglishDigits, formatJalali, matchesQuery, todayIso, addDaysIso, sumMoney, divideMoney, multiplyMoney, compareMoney, negateMoney, toJalali, JALALI_MONTHS } from '../utils/format.js';
+import { matchContext, contextFromClaims } from '../utils/context.js';
 
 const STORAGE_KEY = 'parteman.mock-db.v2';
 const now = () => new Date().toISOString();
@@ -13,6 +14,12 @@ const captchaAnswers = new Map();
 const userPreviousRoles = new Map();
 const listeners = new Set();
 let idCounter = 500000;
+
+// Keep mock financial state as decimal strings; Number is never an authoritative amount.
+function moneyInput(value) {
+  const text = String(toEnglishDigits(value ?? 0));
+  try { compareMoney(text, 0); return text; } catch { return null; }
+}
 
 export const uid = (group, n) => `${group.toString(16).padStart(8, '0')}-4${String(n % 4096).padStart(3, '0')}-4abc-8def-${String(n).padStart(12, '0').slice(-12)}`;
 // Strict RFC4122-ish valid deterministic UUID generator.
@@ -32,6 +39,7 @@ const UNIT12_ID = cleanUuid(1000, 12);
 const unitUuid = (n) => cleanUuid(1000, n);
 
 const POLL_KEYS = ['id', 'title', 'description', 'category', 'status', 'is_secret', 'allow_change_vote', 'audience_type', 'deadline', 'deadline_jalali', 'remaining_time', 'remaining_time_text', 'is_voted', 'participation', 'options', 'results_summary', 'results_detail'];
+const DEFAULT_LATE_FEE_SETTINGS = { late_penalty_type: 'percentage', late_penalty_percentage: 1.5, late_penalty_fixed_amount: 0, payment_deadline_days: '20', days_after_deadline: 3 };
 
 const ROLE_LABEL_PERSIAN = { manager: 'مدیریت ساختمان', owner: 'مالک', resident: 'ساکن', super_admin: 'مدیر کل سامانه' };
 
@@ -171,13 +179,14 @@ function createSeed() {
   let bIdx = 1;
   for (const ch of charges) {
     const targetUnits = ch.include_all_units !== false ? units.filter((u) => u.apartment_id === APT1) : units.filter((u) => (ch.selected_units || []).includes(u.id));
-    const perUnit = Math.round(Number(ch.total_amount) / Math.max(targetUnits.length, 1));
+    const perUnit = divideMoney(ch.total_amount, Math.max(targetUnits.length, 1), 0);
     for (const u of targetUnits.slice(0, 24)) {
       const n = bIdx++;
+      const amount = sumMoney([perUnit, String((n % 5) * 25000)]);
       const status = ch.id === cleanUuid(150, 1) ? (n % 4 === 0 ? 'paid' : n % 7 === 0 ? 'overdue' : 'unpaid') : (n % 6 === 0 ? 'overdue' : 'paid');
       bills.push({
         id: cleanUuid(160, n), code: `78${String(125400000 + n * 137).padStart(10, '0')}`, title: ch.title,
-        description: ch.description, amount: perUnit + (n % 5) * 25000, total_amount: String(perUnit + (n % 5) * 25000),
+        description: ch.description, amount, total_amount: amount,
         status, due_date: ch.due_date, unit_id: u.id, unit_title: u.title, charge: ch.id, apartment_charge: ch.id,
         created_at: ch.created_at,
       });
@@ -242,8 +251,10 @@ function createSeed() {
   ];
 
   const initialWalletBalance = 48500000;
+  const distributionUnits = units.slice(0, 24);
+  const distributionAreaTotal = sumMoney(distributionUnits.map((unit) => moneyOrZero(unit.area_sqm)));
   const db = {
-    v: 2, activeUserId: DEMO_USER_ID, activeContextKey: 'manager:' + APT1 + ':none', walletBalance: initialWalletBalance,
+    v: 4, activeUserId: DEMO_USER_ID, activeContextKey: 'manager:' + APT1 + ':none', walletBalance: initialWalletBalance,
     users, contexts, apartments, units, unitProfiles, complexes: [
       { id: cleanUuid(250, 1), name: 'مجموعه یاس', city: 'تهران', address: 'سعادت‌آباد، بلوار دریا، پلاک ۲۴', apartment_id: APT1, title: 'مجموعه یاس', created_at: now() },
     ],
@@ -255,11 +266,17 @@ function createSeed() {
       { id: cleanUuid(255, 3), fund_id: funds[1].id, title: 'واریز به صندوق ذخیره', amount: 32000000, direction: 'credit', entry_type: 'deposit', description: 'انتقال بخشی از شارژ جاری', occurred_at: new Date(Date.now() - 11 * 86400000).toISOString(), created_at: now() },
     ],
     charges, bills, expenses, incomes, walletTransactions,
-    distributions: units.slice(0, 24).map((u, i) => ({ id: cleanUuid(260, i + 1), unit_id: u.id, charge: charges[0].id, charge_coefficient: String(((100 * u.area_sqm) / 2880).toFixed(2)), coefficient_type: 'area' })),
+    distributions: distributionUnits.map((u, i) => ({
+      id: cleanUuid(260, i + 1),
+      unit_id: u.id,
+      charge: charges[0].id,
+      charge_coefficient: divideMoney(multiplyMoney(moneyOrZero(u.area_sqm), '100'), distributionAreaTotal, 2),
+      coefficient_type: 'area',
+    })),
     chargeSettings: {
       [charges[0].id]: { charge: charges[0].id, late_penalty_type: 'percentage', late_penalty_percentage: 1.5, late_penalty_fixed_amount: 0, payment_deadline_days: '20', days_after_deadline: 3 },
     },
-    lateFeeSettings: { late_penalty_type: 'percentage', late_penalty_percentage: 1.5, late_penalty_fixed_amount: 0, payment_deadline_days: '20', days_after_deadline: 3 },
+    lateFeeSettings: { ...DEFAULT_LATE_FEE_SETTINGS },
     policies: [{ id: 'policy-default', charge_type: 'common', payer: 'resident', vacant_payer: 'owner', owner_share_percent: 20, status: 'active', starts_on: addDaysIso(-40) }],
     policyOverrides: [{ id: cleanUuid(270, 1), unit: unitUuid(5), charge_type: 'parking', payer: 'owner', vacant_payer: 'owner', owner_share_percent: 100, starts_on: addDaysIso(-30), status: 'active' }],
     directDebits: [{ id: cleanUuid(275, 1), unit: unitUuid(2), iban: 'IR620560061820000123456780', bank_name: 'بانک سامان', account_holder: 'علی کریمی', amount: 950000, charge_type: 'monthly', payer: 'resident', status: 'active', starts_on: addDaysIso(-20), ends_on: addDaysIso(340) }],
@@ -399,11 +416,90 @@ function createSeed() {
     const list = db.messages.filter((m) => m.room_id === r.id);
     r.last_message = list[list.length - 1] || null;
   });
+  migrateBuildingScope(db);
   return db;
 }
 
 function toEnFaNumber(n) { return String(n); }
 function toFaDigits(n) { return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); }
+
+// These collections describe records owned by a building.  Account, wallet,
+// role and lookup collections are deliberately absent: they are shared by all
+// apartments and must not receive an apartment stamp.
+export const BUILDING_SCOPE_COLLECTIONS = [
+  'apartments', 'units', 'unitProfiles', 'complexes', 'complexBlocks', 'tickets', 'vendors',
+  'funds', 'fundEntries', 'charges', 'bills', 'expenses', 'incomes', 'distributions',
+  'policies', 'policyOverrides', 'directDebits', 'prepayments', 'invoiceDispatches',
+  'settlements', 'ledger', 'parkingSpots', 'storageUnits', 'assetAssignments', 'amenities',
+  'bookings', 'visitors', 'staff', 'packages', 'meters', 'readings', 'handovers', 'documents',
+  'accessPoints', 'credentials', 'accessEvents', 'accessLocks', 'meetings', 'boardMembers',
+  'bulletins', 'rules', 'polls', 'notifications', 'managerNotifications', 'rooms', 'messages',
+  'emergencyContacts',
+];
+
+export const GLOBAL_SCOPE_COLLECTIONS = [
+  'users', 'contexts', 'maintenanceCategories', 'walletTransactions', 'pollCategories',
+  'roles', 'userRoles', 'preferences',
+];
+
+function relatedApartmentId(db, key, record) {
+  if (!record || typeof record !== 'object') return null;
+  if (record.apartment_id) return record.apartment_id;
+  if (key === 'apartments') return record.id || record.apartment_id || null;
+  const idOf = (value) => typeof value === 'object' && value !== null ? value.id || value.unit_id || value.apartment_id : value;
+  const findById = (collection, value) => {
+    const id = idOf(value);
+    if (!id) return null;
+    return (db[collection] || []).find((item) => item.id === id || item.unit_id === id) || null;
+  };
+  const unitId = record.unit_id || record.unit;
+  const unit = findById('units', unitId);
+  if (unit) return unit.apartment_id || null;
+  for (const [relation, collection] of [
+    ['meter_id', 'meters'], ['parking_id', 'parkingSpots'], ['storage_id', 'storageUnits'],
+    ['fund_id', 'funds'], ['amenity_id', 'amenities'], ['access_point_id', 'accessPoints'],
+    ['room_id', 'rooms'], ['complex_id', 'complexes'], ['block_id', 'complexBlocks'],
+  ]) {
+    const related = record[relation] ? findById(collection, record[relation]) : null;
+    if (related) {
+      if (related.apartment_id) return related.apartment_id;
+      if (collection === 'meters' || collection === 'parkingSpots' || collection === 'storageUnits') {
+        const relatedUnit = findById('units', related.unit_id);
+        if (relatedUnit) return relatedUnit.apartment_id || null;
+      }
+      if (collection === 'complexBlocks') {
+        const complex = findById('complexes', related.complex_id);
+        if (complex?.apartment_id) return complex.apartment_id;
+      }
+    }
+  }
+  const chargeId = record.charge || record.charge_id || record.apartment_charge;
+  const charge = chargeId ? findById('charges', chargeId) : null;
+  if (charge) return charge.apartment_id || null;
+  const unitIds = [...(Array.isArray(record.unit_ids) ? record.unit_ids : []), ...(Array.isArray(record.selected_units) ? record.selected_units : [])];
+  for (const id of unitIds) {
+    const relatedUnit = findById('units', id);
+    if (relatedUnit?.apartment_id) return relatedUnit.apartment_id;
+  }
+  return null;
+}
+
+function migrateBuildingScope(db) {
+  let changed = false;
+  for (const key of BUILDING_SCOPE_COLLECTIONS) {
+    for (const record of db[key] || []) {
+      if (!record || typeof record !== 'object' || record.apartment_id) continue;
+      // The original demo database contains only APT1 building data.  Relation
+      // inference preserves an existing APT2 row when one is present; the
+      // fallback is only for legacy rows with no usable relation.
+      const apartment_id = relatedApartmentId(db, key, record) || APT1;
+      record.apartment_id = apartment_id;
+      changed = true;
+    }
+  }
+  if (db.v !== 4) { db.v = 4; changed = true; }
+  return changed;
+}
 
 function loadDb() {
   if (memoryDb) return memoryDb;
@@ -411,7 +507,11 @@ function loadDb() {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.v === 2) { memoryDb = parsed; return memoryDb; }
+      if (parsed?.v === 2 || parsed?.v === 3 || parsed?.v === 4) {
+        memoryDb = parsed;
+        if (migrateBuildingScope(parsed)) saveDb();
+        return memoryDb;
+      }
     }
   } catch { /* memory fallback */ }
   memoryDb = createSeed();
@@ -451,19 +551,38 @@ function makeTokens(role, apartment_id, unit_id, userId = loadDb().activeUserId)
   const nowSec = Math.floor(Date.now() / 1000);
   return {
     access: encodeJwt({ user_id: userId, role, apartment_id: apartment_id || null, unit_id: unit_id || null, token_type: 'access', iat: nowSec, exp: nowSec + 3600, jti: newUuid() }),
-    refresh: encodeJwt({ user_id: userId, token_type: 'refresh', iat: nowSec, exp: nowSec + 7 * 86400, jti: newUuid() }),
+    refresh: encodeJwt({ user_id: userId, role, apartment_id: apartment_id || null, unit_id: unit_id || null, token_type: 'refresh', iat: nowSec, exp: nowSec + 7 * 86400, jti: newUuid() }),
   };
 }
 
 function contextKey(c) { return `${c.role}:${c.apartment_id || 'none'}:${c.unit_id || 'none'}`; }
 
-function activeContext(db, claims = null) {
-  if (claims) {
-    const found = db.contexts.find((c) => (claims.role ? c.role === claims.role : true) && (claims.apartment_id ? c.apartment_id === claims.apartment_id : c.apartment_id === null || claims.role === 'manager') && (claims.unit_id ? c.unit_id === claims.unit_id : !c.unit_id));
-    if (found) return found;
-    if (claims.apartment_id || claims.unit_id) return db.contexts.find((c) => c.apartment_id === claims.apartment_id && c.role === (claims.role || c.role)) || db.contexts[0];
+function loginTokensForUser(db, user) {
+  const role = user.role || 'manager';
+  if (role === 'super_admin') return makeTokens(role, null, null, user.id);
+  let apartment_id = APT1;
+  let unit_id = null;
+  if (role === 'resident') {
+    const unit = db.units.find((item) => item.resident_user_id === user.id);
+    if (unit) { apartment_id = unit.apartment_id; unit_id = unit.id; }
+  } else if (role === 'owner') {
+    const unit = db.units.find((item) => item.owner_user_id === user.id);
+    if (unit) apartment_id = unit.apartment_id;
   }
-  return db.contexts.find((c) => contextKey(c) === db.activeContextKey) || db.contexts[0];
+  return makeTokens(role, apartment_id, unit_id, user.id);
+}
+
+function activeContext(db, claims = null) {
+  const saved = db.contexts.find((c) => contextKey(c) === db.activeContextKey) || null;
+  if (claims) {
+    const matched = matchContext(db.contexts, claims, saved);
+    if (matched) return matched;
+    // A token can outlive a context or contain a scope not present in the
+    // account list. Preserve its claims instead of selecting another scope.
+    const claimed = contextFromClaims(claims);
+    if (claimed) return claimed;
+  }
+  return saved || db.contexts[0] || null;
 }
 
 function currentUser(db) { return db.users.find((u) => u.id === db.activeUserId) || db.users[0]; }
@@ -487,20 +606,25 @@ function cleanWalletTx(t) {
 
 function okEnvelope(op, data, message = 'عملیات با موفقیت انجام شد', status = null, query = {}) {
   const responseStatus = status || op.response.status || (op.method === 'POST' ? 201 : 200);
+  const requestScope = op.__mockScope || null;
+  const effectiveQuery = { ...(op.__mockQuery || {}), ...query };
+  if (Array.isArray(data) && requestScope && requestScope.method === 'GET' && shouldScopeList(op.path)) {
+    data = filterScopeRecords(requestScope.db, data, requestScope.scope, op.path);
+  }
   let wrapped = data;
   if (Array.isArray(data)) {
     const total = data.length;
-    const page = Number(query.page || 1);
-    const limit = Number(query.limit || query.page_size || Math.max(total, 20) || 20);
+    const page = Number(effectiveQuery.page || 1);
+    const limit = Number(effectiveQuery.limit || effectiveQuery.page_size || Math.max(total, 20) || 20);
     const pages = Math.max(1, Math.ceil(total / Math.max(limit, 1)));
     const start = op.queryParams.some((p) => p.name === 'page') ? (page - 1) * limit : 0;
-    const slice = op.queryParams.some((p) => p.name === 'page') ? data.slice(start, start + limit) : data.slice(0, query.limit || total || undefined);
+    const slice = op.queryParams.some((p) => p.name === 'page') ? data.slice(start, start + limit) : data.slice(0, effectiveQuery.limit || effectiveQuery.page_size || total || undefined);
     if (op.response.dataShape === 'items') {
       wrapped = { items: slice, pagination: { count: total, page, limit, pages, next: page < pages ? page + 1 : null, previous: page > 1 ? page - 1 : null } };
     } else if (op.response.dataShape === 'drf') {
       wrapped = { count: total, next: page < pages ? `?page=${page + 1}` : null, previous: page > 1 ? `?page=${page - 1}` : null, results: slice };
     } else {
-      wrapped = op.queryParams.some((p) => p.name === 'limit') && query.limit ? slice : slice;
+      wrapped = slice;
     }
   }
   return { data: wrapped ?? null, raw: { success: true, status_code: responseStatus, message, data: wrapped ?? null }, message, status: responseStatus, success: true, mock: true };
@@ -578,19 +702,342 @@ function fileToData(file) {
 }
 
 function managerScopeUnits(db, claims) {
-  const ctx = activeContext(db, claims);
-  return ctx.apartment_id ? db.units.filter((u) => u.apartment_id === ctx.apartment_id) : db.units;
+  return reportScope(db, claims).units;
 }
 
 function ownedUnits(db, claims) {
-  return db.units.filter((u) => u.owner_user_id === (claims?.user_id || db.activeUserId));
+  const userId = claims ? claims.user_id || null : db.activeUserId;
+  return userId ? db.units.filter((u) => u.owner_user_id === userId) : [];
+}
+
+function reportScope(db, claims, apartmentId) {
+  const ctx = activeContext(db, claims);
+  const hasClaim = (key) => Boolean(claims && Object.prototype.hasOwnProperty.call(claims, key));
+  const role = hasClaim('role') ? claims.role : ctx.role;
+  const restrictedUnits = role === 'owner' || role === 'resident';
+  const explicitApartment = apartmentId || null;
+  const apartmentClaimPresent = hasClaim('apartment_id');
+  const unitClaimPresent = hasClaim('unit_id');
+  const claimedApartment = apartmentClaimPresent ? claims.apartment_id : ctx?.apartment_id;
+  const claimedUnitId = unitClaimPresent ? claims.unit_id : ctx?.unit_id || null;
+  const apartment_id = explicitApartment || (role === 'super_admin' && !claimedApartment ? null : claimedApartment) || null;
+  // A null apartment is meaningful for super_admin only.  For every other
+  // role it must not turn into an unrestricted query over all buildings.
+  const emptyApartmentScope = role !== 'super_admin' && !apartment_id
+    && (apartmentClaimPresent || !ctx?.apartment_id);
+  let units;
+  if (role === 'owner') {
+    units = ownedUnits(db, claims);
+    if (claimedUnitId) units = units.filter((unit) => unit.id === claimedUnitId);
+  } else if (role === 'resident') {
+    // A unit claim is not a privilege escalation: it must identify one of the
+    // units assigned to this resident.  An explicit null unit yields no units;
+    // only an omitted claim may use the saved context/user fallback.
+    const userId = claims ? claims.user_id || null : db.activeUserId;
+    units = userId ? db.units.filter((unit) => unit.resident_user_id === userId) : [];
+    if (unitClaimPresent && !claimedUnitId) units = [];
+    else if (claimedUnitId) units = units.filter((unit) => unit.id === claimedUnitId);
+  } else units = db.units;
+  if (apartment_id) units = units.filter((unit) => unit.apartment_id === apartment_id);
+  if (emptyApartmentScope) units = [];
+  return { role, ctx, apartment_id, units, unitIds: new Set(units.map((unit) => unit.id)), restrictedUnits, emptyApartmentScope };
+}
+
+function lateFeeSettingsFor(db, claims) {
+  const scope = reportScope(db, claims);
+  const key = scope.apartment_id || 'global';
+  if (!db.lateFeeSettingsByApartment || typeof db.lateFeeSettingsByApartment !== 'object') db.lateFeeSettingsByApartment = {};
+  // Preserve the existing APT1 object when loading an older demo database.
+  if (!db.lateFeeSettingsByApartment[APT1]) {
+    db.lateFeeSettingsByApartment[APT1] = { ...DEFAULT_LATE_FEE_SETTINGS, ...(db.lateFeeSettings || {}) };
+  }
+  if (!db.lateFeeSettingsByApartment[key]) db.lateFeeSettingsByApartment[key] = { ...DEFAULT_LATE_FEE_SETTINGS };
+  return db.lateFeeSettingsByApartment[key];
+}
+
+// Building-level records in these paths remain readable by owners and residents
+// in the same apartment.  They are not platform-global: the apartment check
+// above still excludes records belonging to another building.
+const SHARED_BUILDING_PATHS = [
+  '/amenities/', '/vendors/', '/staff/', '/meetings/', '/documents/',
+  '/access/points/', '/bulletins/', '/polls/', '/rules/', '/complexes/',
+  '/emergency-contacts/', '/chat/rooms/', '/notifications/',
+];
+
+// Account, wallet, role and lookup resources are intentionally shared across
+// apartments.  Keep this list explicit so adding a new building collection does
+// not accidentally hide these resources (or expose building records globally).
+const GLOBAL_RESOURCE_PATHS = [
+  '/accounts/', '/users/', '/roles/', '/maintenance/categories/', '/polls/categories/',
+  '/chat/members/', '/wallet/', '/notifications/preferences/',
+];
+
+function isSharedBuildingPath(path) {
+  return SHARED_BUILDING_PATHS.some((prefix) => path.startsWith(prefix));
+}
+
+function isGlobalResourcePath(path) {
+  return GLOBAL_RESOURCE_PATHS.some((prefix) => path === prefix || path.startsWith(prefix));
+}
+
+function shouldScopeList(path) {
+  if (!path || isGlobalResourcePath(path) || path.startsWith('/auth/') || path.startsWith('/admin/')) return false;
+  if (['/healthz', '/readyz', '/go-healthz', '/gateway-stage'].includes(path)) return false;
+  // Apartment routes are administrative path-scoped endpoints. Their own
+  // handlers already apply the apartment in the URL (and tests use newly
+  // created apartments without first switching context).
+  if (path.startsWith('/apartments/')) return false;
+  return true;
+}
+
+function recordUnitId(record) {
+  const value = record?.unit_id || record?.unit;
+  return typeof value === 'object' ? value?.id || value?.unit_id : value;
+}
+
+function relatedUnitId(db, record) {
+  const direct = recordUnitId(record);
+  if (direct) return direct;
+  if (record?.meter_id) return db.meters.find((item) => item.id === record.meter_id)?.unit_id || null;
+  if (record?.parking_id) return db.parkingSpots.find((item) => item.id === record.parking_id)?.unit_id || null;
+  if (record?.storage_id) return db.storageUnits.find((item) => item.id === record.storage_id)?.unit_id || null;
+  return null;
+}
+
+function filterScopeRecords(db, records, scope, path = '') {
+  if (isGlobalResourcePath(path)) return records;
+  if (scope.emptyApartmentScope) return [];
+  const shared = isSharedBuildingPath(path);
+  return records.filter((record) => {
+    if (!record || typeof record !== 'object') return true;
+    if (scope.apartment_id && record.apartment_id && record.apartment_id !== scope.apartment_id) return false;
+    const unitId = relatedUnitId(db, record);
+    if (unitId) {
+      const unit = db.units.find((item) => item.id === unitId || item.unit_id === unitId);
+      if (unit && scope.apartment_id && unit.apartment_id !== scope.apartment_id) return false;
+      if (scope.restrictedUnits && !scope.unitIds.has(unitId)) return false;
+      return true;
+    }
+    const unitIds = Array.isArray(record?.unit_ids) ? record.unit_ids : [];
+    if (unitIds.length) {
+      const units = unitIds.map((id) => db.units.find((item) => item.id === id || item.unit_id === id)).filter(Boolean);
+      if (scope.apartment_id && units.some((unit) => unit.apartment_id !== scope.apartment_id)) return false;
+      if (scope.restrictedUnits && units.some((unit) => !scope.unitIds.has(unit.id))) return false;
+      return true;
+    }
+    if (record.fund_id) {
+      const fund = db.funds.find((item) => item.id === record.fund_id);
+      if (fund && scope.apartment_id && fund.apartment_id !== scope.apartment_id) return false;
+      if (scope.restrictedUnits && !shared) return false;
+      return !scope.apartment_id || fund?.apartment_id === scope.apartment_id || shared;
+    }
+    if (record.charge || record.charge_id || record.apartment_charge) {
+      const chargeId = record.charge || record.charge_id || record.apartment_charge;
+      const charge = db.charges.find((item) => item.id === chargeId);
+      if (charge && scope.apartment_id && charge.apartment_id !== scope.apartment_id) return false;
+      if (scope.restrictedUnits && !shared) return false;
+      return !scope.apartment_id || charge?.apartment_id === scope.apartment_id || shared;
+    }
+    if (record.room_id) {
+      const room = db.rooms.find((item) => item.id === record.room_id);
+      if (!scope.apartment_id) return !scope.restrictedUnits || shared;
+      if (room?.apartment_id) return room.apartment_id === scope.apartment_id;
+      return scope.apartment_id === APT1 && (shared || !scope.restrictedUnits);
+    }
+    if (record.apartment_id) {
+      if (scope.apartment_id && record.apartment_id !== scope.apartment_id) return false;
+      return shared || !scope.restrictedUnits;
+    }
+    // A platform administrator without a building scope can see every record.
+    if (!scope.apartment_id) return !scope.restrictedUnits || shared;
+    // Legacy demo rows predate apartment stamps. They belong to APT1; newly
+    // created rows are stamped by the write boundary below.
+    return scope.apartment_id === APT1 && (shared || !scope.restrictedUnits);
+  });
+}
+
+const TARGET_COLLECTIONS = {
+  ...COLLECTIONS,
+  '/bills': 'bills', '/resident/bills': 'bills', '/owner/bills': 'bills',
+  '/charges': 'charges', '/distributions': 'distributions',
+  '/chat/rooms': 'rooms', '/polls': 'polls', '/notifications': 'notifications',
+  '/units': 'units', '/unit-profiles': 'unitProfiles', '/manager/units': 'units',
+};
+
+function findTargetCollectionKey(path) {
+  const clean = path.replace(/\{[^}]+\}/g, 'item').replace(/\/item\/.*$/, '/');
+  return Object.keys(TARGET_COLLECTIONS)
+    .sort((a, b) => b.length - a.length)
+    .find((base) => clean.startsWith(base + '/') || clean === base);
+}
+
+function requestTargetRecords(db, op, args) {
+  const path = op.path;
+  if (path.startsWith('/apartments/') || path.startsWith('/manager/apartments/')) return [];
+  const params = args.pathParams || {};
+  const targets = [];
+  if (params.unit_id) {
+    const unit = db.units.find((item) => item.id === params.unit_id || item.unit_id === params.unit_id);
+    if (unit) targets.push(unit);
+  }
+  if (params.room_id) {
+    const room = db.rooms.find((row) => row.id === params.room_id);
+    if (room) targets.push(room);
+  }
+  if (params.id) {
+    if (path.startsWith('/financial-items/')) {
+      const item = [...db.expenses, ...db.incomes, ...db.fundEntries, ...db.settlements].find((row) => row.id === params.id);
+      if (item) targets.push(item);
+    } else if (path.startsWith('/owner/residents/')) {
+      const unit = db.units.find((row) => row.id === params.id || row.resident_user_id === params.id);
+      if (unit) targets.push(unit);
+    } else {
+      const key = findTargetCollectionKey(path);
+      const item = key ? (db[TARGET_COLLECTIONS[key]] || []).find((row) => row.id === params.id) : null;
+      if (item) targets.push(item);
+    }
+  }
+  if (params.complex_id) {
+    const complex = db.complexes.find((row) => row.id === params.complex_id);
+    if (complex) targets.push(complex);
+  }
+  if (params.block_id) {
+    const block = db.complexBlocks.find((row) => row.id === params.block_id);
+    if (block) targets.push(block);
+  }
+  return targets;
+}
+
+function assertRequestTargetScope(db, op, args, scope) {
+  for (const record of requestTargetRecords(db, op, args)) {
+    if (!filterScopeRecords(db, [record], scope, op.path).length) {
+      fail('این رکورد در زمینهٔ فعال حساب در دسترس نیست.', 403);
+    }
+  }
+}
+
+function relationId(value) {
+  return typeof value === 'object' && value !== null ? value.id || value.unit_id || value.apartment_id : value;
+}
+
+function assertBodyScope(db, op, args, scope) {
+  if (op.method === 'GET' || op.path.startsWith('/apartments/')) return;
+  const body = typeof FormData !== 'undefined' && args.body instanceof FormData
+    ? Object.fromEntries(args.body.entries())
+    : args.body || {};
+  const deny = () => fail('مقدار ارسال‌شده به زمینهٔ فعال حساب تعلق ندارد.', 403);
+  const checkUnit = (value) => {
+    const id = relationId(value);
+    if (!id) return;
+    const unit = db.units.find((item) => item.id === id || item.unit_id === id);
+    if (!unit) { if (scope.restrictedUnits) deny(); return; }
+    if (!filterScopeRecords(db, [unit], scope, '/units/').length) deny();
+  };
+  const checkApartment = (value) => {
+    const id = relationId(value);
+    if (id && scope.apartment_id && id !== scope.apartment_id) deny();
+  };
+  const checkRelated = (value, collection, path) => {
+    const id = relationId(value);
+    if (!id) return;
+    const record = (db[collection] || []).find((item) => item.id === id);
+    if (record && !filterScopeRecords(db, [record], scope, path).length) deny();
+  };
+  for (const key of ['unit_id', 'unit']) checkUnit(body[key]);
+  for (const key of ['unit_ids', 'selected_units']) {
+    const values = Array.isArray(body[key]) ? body[key] : body[key] ? [body[key]] : [];
+    for (const value of values) checkUnit(value);
+  }
+  for (const key of ['apartment_id']) checkApartment(body[key]);
+  checkRelated(body.fund_id, 'funds', '/funds/');
+  // The transfer contract reuses fund_type for the source fund id/title.  It
+  // is a relation when it matches a fund, not merely a display enum value.
+  if (op.path === '/funds/transfers/') checkRelated(body.fund_type, 'funds', '/funds/');
+  for (const key of ['charge', 'charge_id', 'apartment_charge']) checkRelated(body[key], 'charges', '/charges/');
+  checkRelated(body.meter_id, 'meters', '/meters/');
+  checkRelated(body.access_point_id, 'accessPoints', '/access/points/');
+  checkRelated(body.parking_id, 'parkingSpots', '/parking-spots/');
+  checkRelated(body.storage_id, 'storageUnits', '/storage-units/');
+  checkRelated(body.amenity_id, 'amenities', '/amenities/');
+  checkRelated(body.unit_charge_id, 'bills', '/bills/');
+  checkRelated(body.complex_id, 'complexes', '/complexes/');
+  checkRelated(body.block_id, 'complexBlocks', '/complexes/');
+  checkRelated(body.room_id, 'rooms', '/chat/rooms/');
+  if (op.path === '/bills/inquiry/') {
+    const code = String(body.code || '').trim();
+    const bill = db.bills.find((item) => item.id === code || String(item.code) === code);
+    if (bill && !filterScopeRecords(db, [bill], scope, '/bills/').length) deny();
+  }
+  if (op.path === '/chat/rooms/private/' && op.method === 'POST') {
+    const room = db.rooms.find((item) => item.room_type === 'private' && (item.peer_id === body.user_id || item.user_id === body.user_id));
+    if (room && !filterScopeRecords(db, [room], scope, '/chat/rooms/').length) deny();
+  }
+  const messageIds = Array.isArray(body.message_ids) ? body.message_ids : body.message_ids ? [body.message_ids] : [];
+  for (const id of messageIds) {
+    const message = db.messages.find((item) => item.id === id);
+    if (message && !filterScopeRecords(db, [message], scope, '/chat/rooms/').length) deny();
+  }
+}
+
+function assertManagerWriteRole(op, scope) {
+  if (['manager', 'super_admin'].includes(scope.role)) return;
+  if (MANAGER_WRITE_PREFIXES.some((prefix) => op.path.startsWith(prefix))) {
+    fail('نقش فعال مجاز به این عملیات مدیریتی نیست.', 403);
+  }
+}
+
+function assertApartmentPathScope(db, op, args, claims) {
+  if (!op.path.startsWith('/apartments/') && !op.path.startsWith('/manager/apartments/')) return;
+  const scope = reportScope(db, claims);
+  if (scope.role === 'super_admin') return;
+  if (scope.role !== 'manager') fail('این عملیات فقط برای مدیریت ساختمان مجاز است.', 403);
+  const apartmentId = args.pathParams?.apartment_id;
+  if (!apartmentId) {
+    if (op.method !== 'GET') assertManagerWriteRole(op, scope);
+    return;
+  }
+  if (apartmentId === scope.apartment_id) return;
+  const apartment = db.apartments.find((item) => item.id === apartmentId || item.apartment_id === apartmentId);
+  // The CRUD demo deliberately lets a manager create and then administer a
+  // new apartment without an extra context switch. Seed apartments do not
+  // carry this ownership marker and therefore require an explicit switch.
+  if (apartment?.created_by && apartment.created_by === claims.user_id) return;
+  fail('برای دسترسی به این ساختمان، زمینهٔ حساب را عوض کنید.', 403);
+}
+
+const BUILDING_WRITE_COLLECTIONS = BUILDING_SCOPE_COLLECTIONS;
+
+function snapshotBuildingIds(db) {
+  const snapshot = new Map();
+  for (const key of BUILDING_WRITE_COLLECTIONS) {
+    if (Array.isArray(db[key])) snapshot.set(key, new Set(db[key].map((row) => row?.id).filter(Boolean)));
+  }
+  return snapshot;
+}
+
+function inferredApartmentId(db, key, record) {
+  return relatedApartmentId(db, key, record);
+}
+
+function stampBuildingWrites(db, before, scope) {
+  let changed = false;
+  for (const key of BUILDING_WRITE_COLLECTIONS) {
+    if (!Array.isArray(db[key])) continue;
+    const oldIds = before.get(key) || new Set();
+    for (const record of db[key]) {
+      if (!record?.id || oldIds.has(record.id) || record.apartment_id) continue;
+      const apartment_id = inferredApartmentId(db, key, record) || scope.apartment_id || (scope.role === 'super_admin' ? null : APT1);
+      if (apartment_id) { record.apartment_id = apartment_id; changed = true; }
+    }
+  }
+  if (changed) saveDb();
 }
 
 function paginatedDRF(items) {
   return { count: items.length, next: null, previous: null, results: items };
 }
 
-export async function handleMockRequest(op, args = {}, helpers) {
+async function handleMockRequestUnscoped(op, args = {}, helpers) {
   if (latency > 0) await new Promise((r) => setTimeout(r, latency + Math.floor(Math.random() * 90)));
   const db = loadDb();
   const pathParams = args.pathParams || {};
@@ -652,7 +1099,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
       if (body.password) db.passwords = { ...(db.passwords || {}), [phone]: body.password };
       saveDb();
     }
-    const tokens = makeTokens('manager', APT1, null, db.activeUserId);
+    const tokens = loginTokensForUser(db, currentUser(db));
     helpers.setTokenStore(tokens);
     return okEnvelope(op, tokens, 'ورود با موفقیت انجام شد');
   }
@@ -678,7 +1125,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     }
     const user = db.users.find((u) => u.phone_number === phone) || db.users[0];
     db.activeUserId = user.id;
-    const tokens = makeTokens(user.role === 'manager' ? 'manager' : user.role || 'manager', APT1, null, user.id);
+    const tokens = loginTokensForUser(db, user);
     db.activeContextKey = contextKey(db.contexts.find((c) => c.role === (user.role === 'owner' ? 'owner' : user.role === 'resident' ? 'resident' : 'manager')) || db.contexts[0]);
     saveDb();
     helpers.setTokenStore(tokens);
@@ -695,8 +1142,13 @@ export async function handleMockRequest(op, args = {}, helpers) {
   }
   if (method === 'POST' && path === '/auth/token/refresh/') {
     const p = jwtPayload(body.refresh);
-    if (!body.refresh) fail('توکن بازنشانی معتبر نیست.', 401);
-    const t = makeTokens(p?.role || activeContext(db).role, p?.apartment_id || APT1, p?.unit_id || null, p?.user_id || db.activeUserId);
+    if (!body.refresh || !p) fail('توکن بازنشانی معتبر نیست.', 401);
+    const current = activeContext(db, p);
+    const has = (key) => Object.prototype.hasOwnProperty.call(p, key);
+    const role = has('role') ? p.role : current.role;
+    const apartment_id = has('apartment_id') ? p.apartment_id : current.apartment_id;
+    const unit_id = has('unit_id') ? p.unit_id : current.unit_id;
+    const t = makeTokens(role, apartment_id, unit_id, p.user_id || db.activeUserId);
     helpers.setTokenStore(t);
     const pair = { access: t.access, refresh: t.refresh };
     return { data: pair, raw: pair, status: 200, success: true, mock: true };
@@ -710,7 +1162,9 @@ export async function handleMockRequest(op, args = {}, helpers) {
     return okEnvelope(op, { ...ctx }, 'زمینه فعال دریافت شد');
   }
   if (method === 'POST' && path === '/accounts/context/switch/') {
-    const found = db.contexts.find((c) => c.role === body.role && (body.apartment_id ? c.apartment_id === body.apartment_id : body.role === 'super_admin' ? c.role === 'super_admin' : true) && (body.unit_id ? c.unit_id === body.unit_id : body.role !== 'resident')) || db.contexts.find((c) => c.role === body.role);
+    // Omitted filters may select the demo context for a role.  Explicit nulls
+    // are different: they must not silently select another unit or building.
+    const found = matchContext(db.contexts, body);
     if (!found) fail('این ترکیب نقش و ساختمان برای حساب شما ثبت نشده است.', 403);
     db.activeContextKey = contextKey(found);
     saveDb();
@@ -838,7 +1292,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (path === '/apartments/' && method === 'POST') {
     if (!body.title) fail('عنوان ساختمان الزامی است.', 400, { title: ['عنوان ساختمان را وارد کنید.'] });
     const id = newUuid();
-    const apt = { id, apartment_id: id, title: body.title, description: body.description || '', options: body.options || [], status: body.status || 'active', units: [], units_count: 0, created_at: now() };
+    const apt = { id, apartment_id: id, title: body.title, description: body.description || '', options: body.options || [], status: body.status || 'active', units: [], units_count: 0, created_by: claims?.user_id || db.activeUserId, created_at: now() };
     db.apartments.push(apt);
     db.contexts.push({ apartment_id: id, title: apt.title, address: '', role: 'manager', unit_id: null, unit_title: '', lat: null, lng: null, options: { has_elevator: false, has_parking: false, has_roof: false, has_storage: false, has_lobby: false }, manager: null, units: null, floors: 0, floor: 0, is_active: true, is_platform_admin: false });
     saveDb();
@@ -882,7 +1336,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     return okEnvelope(op, created, `${toFaDigits(created.length)} واحد جدید در ساختمان ثبت شد`, 201);
   }
   m = path.match(/^\/apartments\/([^/]+)\/dashboard\/$/);
-  if (m && method === 'GET') return okEnvelope(op, buildManagerMetrics(db, claims));
+  if (m && method === 'GET') return okEnvelope(op, buildManagerMetrics(db, claims, pathParams.apartment_id || m[1]));
 
   // Units, manager endpoints, unit detail / ledger / profile.
   if (path === '/manager/units/' && method === 'GET') return okEnvelope(op, scopeFilter(managerScopeUnits(db, claims), query), 'واحدهای مدیریتی دریافت شد');
@@ -892,16 +1346,24 @@ export async function handleMockRequest(op, args = {}, helpers) {
     return okEnvelope(op, list, 'داشبورد مدیریت دریافت شد');
   }
   if (path === '/accounts/dashboard/' && method === 'POST') {
-    if (body.role === 'owner') return okEnvelope(op, { role: body.role, summary: buildOwnerData(db).summary });
-    if (body.role === 'resident') return okEnvelope(op, { role: body.role, bills: residentBills(db, claims) });
-    return okEnvelope(op, { role: body.role || ctx.role, summary: buildManagerMetrics(db, claims) });
+    const previewClaims = {
+      ...claims,
+      ...(body.role !== undefined ? { role: body.role } : {}),
+      ...(body.apartment_id !== undefined ? { apartment_id: body.apartment_id } : {}),
+      ...(body.unit_id !== undefined ? { unit_id: body.unit_id } : {}),
+    };
+    const role = previewClaims.role || ctx.role;
+    if (role === 'owner') return okEnvelope(op, { role, summary: buildOwnerData(db, previewClaims).summary });
+    if (role === 'resident') return okEnvelope(op, { role, bills: residentBills(db, previewClaims) });
+    return okEnvelope(op, { role, summary: buildManagerMetrics(db, previewClaims) });
   }
   if (path === '/manager/roles/' && method === 'GET') {
     const list = managerScopeUnits(db, claims).map((u) => ({ ...u, id: u.id, unit_id: u.id, role: u.resident_name ? 'resident' : 'owner' }));
     return okEnvelope(op, scopeFilter(list, query), 'نقش‌های واحدها دریافت شد');
   }
   if (path === '/manager/roles/' && method === 'PUT') {
-    const u = db.units.find((x) => x.id === body.unit_id || x.unit_id === body.unit_id) || db.units.find((x) => x.title === body.title);
+    const scopedUnits = managerScopeUnits(db, claims);
+    const u = scopedUnits.find((x) => x.id === body.unit_id || x.unit_id === body.unit_id) || scopedUnits.find((x) => x.title === body.title);
     if (!u) fail('واحد موردنظر پیدا نشد.', 404);
     updateUnitRole(u, body);
     saveDb(); return okEnvelope(op, u, 'اطلاعات ساکن واحد به‌روزرسانی شد');
@@ -1027,10 +1489,10 @@ export async function handleMockRequest(op, args = {}, helpers) {
   }
   if (path === '/charges/' && method === 'POST') {
     if (!body.title || !body.total_amount) fail('عنوان و مبلغ کل شارژ الزامی است.', 400, { ...(!body.title ? { title: ['عنوان شارژ را وارد کنید.'] } : {}), ...(!body.total_amount ? { total_amount: ['مبلغ کل شارژ را وارد کنید.'] } : {}) });
-    const ch = { id: newUuid(), ...body, is_active: body.is_active ?? true, created_at: now() };
+    const ch = { id: newUuid(), ...body, ...(ctx.apartment_id ? { apartment_id: ctx.apartment_id } : {}), is_active: body.is_active ?? true, created_at: now() };
     db.charges.unshift(ch);
     const target = ch.include_all_units === false ? db.units.filter((u) => (ch.selected_units || []).includes(u.id)) : unitsForContext(db, claims);
-    const per = Math.round(Number(toEnglishDigits(ch.total_amount)) / Math.max(target.length, 1));
+    const per = divideMoney(ch.total_amount, Math.max(target.length, 1), 0);
     for (const u of target) {
       db.bills.unshift({ id: newUuid(), code: String(Math.floor(100000000000 + Math.random() * 899999999999)), title: ch.title, description: ch.description || '', amount: per, total_amount: String(per), status: 'unpaid', due_date: ch.due_date || addDaysIso(20), unit_id: u.id, unit_title: u.title, charge: ch.id, created_at: now() });
     }
@@ -1040,11 +1502,22 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (path === '/charges/units/' && method === 'GET') return okEnvelope(op, { categories: db.maintenanceCategories.map((c) => ({ id: c.id, name: c.name })), units: unitsForContext(db, claims) });
   if (path === '/charge-splits/preview/' && method === 'GET') {
     const us = unitsForContext(db, claims);
-    const totalArea = us.reduce((s, u) => s + (Number(u.area_sqm) || 100), 0) || 1;
-    return okEnvelope(op, { items: us.map((u) => ({ unit_id: u.id, unit_title: u.title, area_sqm: u.area_sqm, share_percent: Number(((u.area_sqm / totalArea) * 100).toFixed(2)), charge_coefficient: String(((u.area_sqm / totalArea) * us.length).toFixed(3)) })) });
+    const areaTotal = sumMoney(us.map((u) => moneyInput(u.area_sqm) || '100'));
+    const totalArea = compareMoney(areaTotal, 0) === 0 ? '1' : areaTotal;
+    return okEnvelope(op, { items: us.map((u) => {
+      const area = moneyInput(u.area_sqm) || '100';
+      return {
+        unit_id: u.id,
+        unit_title: u.title,
+        area_sqm: u.area_sqm,
+        share_percent: divideMoney(multiplyMoney(area, '100'), totalArea, 2),
+        charge_coefficient: divideMoney(multiplyMoney(area, String(us.length)), totalArea, 3),
+      };
+    }) });
   }
   if (path === '/charges/settings/' && method === 'POST') {
-    const key = body.charge || body.apartment_charge || 'default';
+    const scope = reportScope(db, claims);
+    const key = body.charge || body.apartment_charge || `default:${scope.apartment_id || 'global'}`;
     db.chargeSettings[key] = { ...(db.chargeSettings[key] || {}), ...body };
     saveDb(); return okEnvelope(op, db.chargeSettings[key], 'تنظیمات مالی شارژ ثبت شد', 201);
   }
@@ -1062,7 +1535,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     const chId = pathParams.id || m[1];
     const kind = m[2];
     if (kind === 'settings') {
-      if (method === 'GET') return okEnvelope(op, db.chargeSettings[chId] || { charge: chId, ...db.lateFeeSettings });
+      if (method === 'GET') return okEnvelope(op, db.chargeSettings[chId] || { charge: chId, ...lateFeeSettingsFor(db, claims) });
       if (method === 'PUT' || method === 'PATCH') { db.chargeSettings[chId] = { ...(db.chargeSettings[chId] || {}), ...body, charge: chId }; saveDb(); return okEnvelope(op, db.chargeSettings[chId], 'تنظیمات شارژ ذخیره شد'); }
     }
     if (kind === 'distributions') {
@@ -1077,8 +1550,15 @@ export async function handleMockRequest(op, args = {}, helpers) {
     Object.assign(d, body); saveDb(); return okEnvelope(op, d, 'ضریب تسهیم به‌روزرسانی شد');
   }
   if (path === '/settings/late-fees/') {
-    if (method === 'GET') return okEnvelope(op, db.lateFeeSettings);
-    if (method === 'PUT') { Object.assign(db.lateFeeSettings, body); saveDb(); return okEnvelope(op, db.lateFeeSettings, 'تنظیمات جریمه دیرکرد ذخیره شد'); }
+    const settings = lateFeeSettingsFor(db, claims);
+    if (method === 'GET') return okEnvelope(op, settings);
+    if (method === 'PUT') {
+      Object.assign(settings, body);
+      const scope = reportScope(db, claims);
+      // Keep the legacy APT1 field synchronized for older consumers.
+      if (scope.apartment_id === APT1) db.lateFeeSettings = settings;
+      saveDb(); return okEnvelope(op, settings, 'تنظیمات جریمه دیرکرد ذخیره شد');
+    }
   }
   if (path === '/settings/distributions/' && method === 'GET') return okEnvelope(op, db.unitProfiles.map((p) => ({ ...p, unit_title: db.units.find((u) => u.id === p.unit_id)?.title })));
   m = path.match(/^\/settings\/distributions\/([^/]+)\/?$/);
@@ -1127,7 +1607,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     if (path === '/expenses/' && method === 'GET') return okEnvelope(op, db.expenses, 'هزینه‌ها دریافت شدند');
     if (path === '/expenses/' && method === 'POST') {
       if (!body.title || body.amount === undefined) fail('عنوان و مبلغ هزینه الزامی است.', 400, { ...(!body.title ? { title: ['عنوان هزینه را وارد کنید.'] } : {}), ...(body.amount === undefined ? { amount: ['مبلغ هزینه را وارد کنید.'] } : {}) });
-      const e = { id: newUuid(), ...body, created_at: now() };
+      const e = { id: newUuid(), ...body, ...(ctx.apartment_id ? { apartment_id: ctx.apartment_id } : {}), created_at: now() };
       db.expenses.unshift(e); saveDb();
       return okEnvelope(op, e, 'هزینه ساختمان ثبت شد', 201);
     }
@@ -1147,7 +1627,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (path === '/incomes/' && method === 'GET') return okEnvelope(op, db.incomes, 'درآمدها دریافت شدند');
   if (path === '/incomes/' && method === 'POST') {
     if (!body.title) fail('عنوان درآمد الزامی است.', 400, { title: ['عنوان درآمد را وارد کنید.'] });
-    const inc = { id: newUuid(), ...body, created_at: now() };
+    const inc = { id: newUuid(), ...body, ...(ctx.apartment_id ? { apartment_id: ctx.apartment_id } : {}), created_at: now() };
     db.incomes.unshift(inc); saveDb();
     return okEnvelope(op, inc, 'درآمد ساختمان ثبت شد', 201);
   }
@@ -1167,27 +1647,32 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (path === '/funds/' && method === 'GET') return okEnvelope(op, db.funds.filter((f) => f.is_active !== false || true).map((f) => ({ ...f, balance: calcFundBalance(db, f) })), 'صندوق‌ها دریافت شدند');
   if (path === '/funds/summary/' && method === 'GET') return okEnvelope(op, db.funds.map((f) => ({ ...f, balance: calcFundBalance(db, f) })), 'خلاصه موجودی صندوق‌ها');
   if (path === '/funds/' && method === 'POST') {
-    const f = { id: newUuid(), title: body.title || 'صندوق جدید', fund_type: body.fund_type || 'general', opening_balance: body.opening_balance ?? 0, bank_name: body.bank_name || '', account_holder: body.account_holder || '', iban: body.iban || '', description: body.description || '', is_active: body.is_active ?? true, created_at: now() };
+    const f = { id: newUuid(), title: body.title || 'صندوق جدید', fund_type: body.fund_type || 'general', opening_balance: body.opening_balance ?? 0, bank_name: body.bank_name || '', account_holder: body.account_holder || '', iban: body.iban || '', description: body.description || '', is_active: body.is_active ?? true, ...(ctx.apartment_id ? { apartment_id: ctx.apartment_id } : {}), created_at: now() };
     db.funds.unshift(f); saveDb(); return okEnvelope(op, f, 'صندوق جدید ایجاد شد', 201);
   }
   if (path === '/funds/transfers/' && method === 'POST') {
-    const amount = Number(body.amount || 0);
-    if (!amount || amount <= 0) fail('مبلغ انتقال را به درستی وارد کنید.', 400, { amount: ['مبلغ باید بزرگ‌تر از صفر باشد.'] });
-    const from = db.funds.find((f) => f.id === body.fund_type || f.fund_type === body.fund_type || f.title === body.fund_type) || db.funds[0];
-    const to = db.funds.find((f) => f.id !== from.id) || db.funds[1];
-    if (from && to) {
-      db.fundEntries.unshift({ id: newUuid(), fund_id: from.id, amount, direction: 'debit', entry_type: 'transfer_out', title: 'انتقال بین صندوق‌ها', description: body.description || '', occurred_at: now(), created_at: now() });
-      db.fundEntries.unshift({ id: newUuid(), fund_id: to.id, amount, direction: 'credit', entry_type: 'transfer_in', title: 'انتقال بین صندوق‌ها', description: body.description || '', occurred_at: now(), created_at: now() });
-    }
+    const amount = moneyInput(body.amount);
+    if (amount === null || compareMoney(amount, 0) <= 0) fail('مبلغ انتقال را به درستی وارد کنید.', 400, { amount: ['مبلغ باید بزرگ‌تر از صفر باشد.'] });
+    const scopedFunds = ctx.apartment_id ? db.funds.filter((fund) => fund.apartment_id === ctx.apartment_id) : db.funds;
+    const from = scopedFunds.find((fund) => fund.id === body.fund_type || fund.fund_type === body.fund_type || fund.title === body.fund_type) || scopedFunds[0];
+    const to = scopedFunds.find((fund) => fund.id !== from?.id) || scopedFunds[1];
+    if (!from || !to) fail('برای انتقال بین صندوق‌ها به دو صندوق در ساختمان فعال نیاز است.', 400);
+    db.fundEntries.unshift({ id: newUuid(), fund_id: from.id, apartment_id: from.apartment_id || ctx.apartment_id, amount, direction: 'debit', entry_type: 'transfer_out', title: 'انتقال بین صندوق‌ها', description: body.description || '', occurred_at: now(), created_at: now() });
+    db.fundEntries.unshift({ id: newUuid(), fund_id: to.id, apartment_id: to.apartment_id || ctx.apartment_id, amount, direction: 'credit', entry_type: 'transfer_in', title: 'انتقال بین صندوق‌ها', description: body.description || '', occurred_at: now(), created_at: now() });
     saveDb();
     return okEnvelope(op, null, 'انتقال بین صندوق‌ها ثبت شد', 201);
   }
   m = path.match(/^\/funds\/([^/]+)\/(entries)\/?$/);
   if (m) {
     const fId = pathParams.id || m[1];
+    const fund = db.funds.find((item) => item.id === fId);
+    if (!fund) fail('صندوق موردنظر پیدا نشد.', 404);
+    if (ctx.apartment_id && fund.apartment_id && fund.apartment_id !== ctx.apartment_id) fail('این صندوق در ساختمان فعال نیست.', 403);
     if (method === 'GET') return okEnvelope(op, db.fundEntries.filter((e) => e.fund_id === fId), 'تراکنش‌های صندوق دریافت شدند');
     if (method === 'POST') {
-      const entry = { id: newUuid(), fund_id: fId, title: body.title || body.description || 'سند صندوق', description: body.description || '', amount: Number(body.amount || 0), direction: body.direction || 'credit', entry_type: body.entry_type || 'manual', occurred_at: body.occurred_at || now(), created_at: now() };
+      const amount = moneyInput(body.amount);
+      if (amount === null) fail('مبلغ سند صندوق معتبر نیست.', 400, { amount: ['مبلغ معتبر وارد کنید.'] });
+      const entry = { id: newUuid(), fund_id: fId, apartment_id: fund.apartment_id || ctx.apartment_id, title: body.title || body.description || 'سند صندوق', description: body.description || '', amount, direction: body.direction || 'credit', entry_type: body.entry_type || 'manual', occurred_at: body.occurred_at || now(), created_at: now() };
       db.fundEntries.unshift(entry); saveDb();
       return okEnvelope(op, entry, 'سند جدید به صندوق افزوده شد', 201);
     }
@@ -1216,10 +1701,29 @@ export async function handleMockRequest(op, args = {}, helpers) {
     Object.assign(s, body); saveDb(); return okEnvelope(op, s, 'اطلاعات تسویه به‌روزرسانی شد');
   }
   if (path === '/charge-policies/') {
-    if (method === 'GET') return okEnvelope(op, db.policies, 'سیاست پرداخت شارژ دریافت شد');
-    if (method === 'PUT') { Object.assign(db.policies[0] || {}, body); saveDb(); return okEnvelope(op, db.policies[0] || body, 'سیاست پرداخت به‌روزرسانی شد'); }
+    const scope = reportScope(db, claims);
+    const policies = filterScopeRecords(db, db.policies, scope, '/charge-policies/');
+    if (method === 'GET') return okEnvelope(op, policies, 'سیاست پرداخت شارژ دریافت شد');
+    if (method === 'PUT') {
+      let policy = policies[0];
+      if (!policy) {
+        policy = { id: newUuid(), ...body, ...(scope.apartment_id ? { apartment_id: scope.apartment_id } : {}) };
+        db.policies.unshift(policy);
+      } else {
+        Object.assign(policy, body);
+        if (scope.apartment_id && !policy.apartment_id) policy.apartment_id = scope.apartment_id;
+      }
+      saveDb(); return okEnvelope(op, policy, 'سیاست پرداخت به‌روزرسانی شد');
+    }
   }
-  if (path === '/charge-policies/preview/' && method === 'GET') return okEnvelope(op, db.policies.map((p, i) => ({ ...p, unit: p.unit || unitUuid(i + 1), unit_title: `واحد ${toEnFaNumber(i + 1)}` })));
+  if (path === '/charge-policies/preview/' && method === 'GET') {
+    const scope = reportScope(db, claims);
+    const policies = filterScopeRecords(db, db.policies, scope, '/charge-policies/preview/');
+    return okEnvelope(op, policies.map((policy, index) => {
+      const unit = policy.unit ? db.units.find((item) => item.id === policy.unit) : scope.units[index % Math.max(scope.units.length, 1)];
+      return { ...policy, unit: unit?.id || policy.unit || null, unit_title: unit?.title || policy.unit_title || null };
+    }), 'پیش‌نمایش سیاست پرداخت شارژ دریافت شد');
+  }
   if (path === '/charge-policies/overrides/' && method === 'GET') return okEnvelope(op, db.policyOverrides.map((p) => ({ ...p, unit_title: db.units.find((u) => u.id === p.unit)?.title })));
   if (path === '/charge-policies/overrides/' && method === 'POST') {
     const o = { id: newUuid(), ...body, created_at: now() }; db.policyOverrides.unshift(o); saveDb();
@@ -1291,7 +1795,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     return okEnvelope(op, data.bills, 'گزارش مالی مالک دریافت شد');
   }
   if (path === '/owner/reports/residents/' && method === 'GET') {
-    return okEnvelope(op, ownedUnits(db, claims).map((u) => ({ ...u, debt: db.bills.filter((b) => b.unit_id === u.id && b.status !== 'paid').reduce((s, b) => s + b.amount, 0) })), 'گزارش مالی ساکنین');
+    return okEnvelope(op, ownedUnits(db, claims).map((u) => ({ ...u, debt: sumMoney(db.bills.filter((b) => b.unit_id === u.id && b.status !== 'paid').map((b) => moneyInput(b.amount) || '0')) })), 'گزارش مالی ساکنین');
   }
 
   if (path === '/resident/dashboard/' && method === 'GET') return okEnvelope(op, residentBills(db, claims), 'داشبورد ساکن دریافت شد');
@@ -1301,31 +1805,10 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (m && method === 'GET') return okEnvelope(op, residentBills(db, claims).find((b) => b.id === (pathParams.id || m[1])) || db.bills.find((b) => b.id === (pathParams.id || m[1])), 'قبض دریافت شد');
 
   if (path === '/reports/financial/' && method === 'GET') {
-    const incomeTotal = 124800000;
-    const expenseTotal = 76300000;
-    return okEnvelope(op, {
-      currency: 'IRR', income_total: incomeTotal, expense_total: expenseTotal, collected_total: 98200000, total_charge: 118000000, balance: 527100000,
-      items: [
-        { label: 'شارژ مصرفی', value: 46 }, { label: 'تعمیر و نگهداری', value: 21 }, { label: 'قبوض مشترک', value: 14 }, { label: 'نظافت و سرایداری', value: 19 },
-      ],
-      monthly: [
-        { label: 'مهر', income: 108000000, expense: 74200000, collected: 92 }, { label: 'آبان', income: 115000000, expense: 81800000, collected: 96 }, { label: 'آذر', income: incomeTotal, expense: expenseTotal, collected: 83 },
-      ],
-    });
+    return okEnvelope(op, buildFinancialReport(db, claims));
   }
   if (path === '/reports/occupancy/' && method === 'GET') {
-    const units = unitsForContext(db, claims);
-    const occupied = units.filter((u) => u.status !== 'vacant' && u.status !== 'inactive').length;
-    return okEnvelope(op, {
-      total_units: units.length || 24, occupied_units: occupied || 21, vacant_units: (units.length - occupied) || 3,
-      occupancy_rate: units.length ? Number(((occupied / units.length) * 100).toFixed(1)) : 87.5,
-      monthly: [
-        { label: 'فروردین', value: 83 }, { label: 'اردیبهشت', value: 88 }, { label: 'خرداد', value: 79 }, { label: 'تیر', value: 96 }, { label: 'مرداد', value: 88 }, { label: 'شهریور', value: 91 }, { label: 'مهر', value: 92 },
-      ],
-      by_floor: [
-        { label: 'طبقه اول', total: 4, occupied: 4 }, { label: 'طبقه دوم', total: 4, occupied: 4 }, { label: 'طبقه سوم', total: 4, occupied: 3 }, { label: 'طبقه چهارم', total: 4, occupied: 4 }, { label: 'طبقه پنجم', total: 4, occupied: 3 }, { label: 'طبقه ششم', total: 4, occupied: 3 },
-      ],
-    });
+    return okEnvelope(op, buildOccupancyReport(db, claims));
   }
 
   // Maintenance endpoints.
@@ -1379,7 +1862,8 @@ export async function handleMockRequest(op, args = {}, helpers) {
 
   // Amenities, bookings, meters readings, building life, access controls.
   if (path === '/access/locks/sync/' && method === 'POST') {
-    const debtorUnitIds = new Set(db.bills.filter((b) => b.status !== 'paid').map((b) => b.unit_id));
+    const scope = reportScope(db, claims);
+    const debtorUnitIds = new Set(filterScopeRecords(db, db.bills, scope, '/bills/').filter((b) => b.status !== 'paid').map((b) => b.unit_id));
     let locked = 0;
     for (const unitId of debtorUnitIds) {
       let rec = db.accessLocks.find((l) => l.unit_id === unitId);
@@ -1407,7 +1891,8 @@ export async function handleMockRequest(op, args = {}, helpers) {
     if (!body.amenity_id || !body.starts_at || !body.ends_at) fail('امکان و بازه زمانی رزرو الزامی است.', 400, { amenity_id: !body.amenity_id ? ['امکان را انتخاب کنید.'] : undefined, starts_at: !body.starts_at ? ['زمان شروع را وارد کنید.'] : undefined });
     const s1 = new Date(body.starts_at).getTime(); const e1 = new Date(body.ends_at).getTime();
     if (e1 <= s1) fail('زمان پایان باید بعد از زمان شروع باشد.', 400, { ends_at: ['بازه پایان معتبر نیست.'] });
-    const overlap = db.bookings.some((b) => b.amenity_id === body.amenity_id && b.status !== 'rejected' && b.status !== 'cancelled' && new Date(b.starts_at).getTime() < e1 && new Date(b.ends_at).getTime() > s1);
+    const scope = reportScope(db, claims);
+    const overlap = filterScopeRecords(db, db.bookings, scope, '/bookings/').some((b) => b.amenity_id === body.amenity_id && b.status !== 'rejected' && b.status !== 'cancelled' && new Date(b.starts_at).getTime() < e1 && new Date(b.ends_at).getTime() > s1);
     if (overlap) fail('این بازه زمانی با رزرو دیگری هم‌پوشانی دارد.', 409, { starts_at: ['لطفاً بازه زمانی دیگری انتخاب کنید.'] });
     const b = { id: newUuid(), ...body, unit_id: body.unit_id || ctx.unit_id, status: body.status || 'pending', created_at: now() };
     db.bookings.unshift(b); saveDb();
@@ -1474,10 +1959,10 @@ export async function handleMockRequest(op, args = {}, helpers) {
     return walletDebit(db, op, helpers, 'TRANSFER_SENT', { ...body, description: body.description || `انتقال به ${phone}` }, 'انتقال وجه از کیف پول با موفقیت انجام شد');
   }
   if (path === '/wallet/topups/' && method === 'POST') {
-    const amount = Number(toEnglishDigits(body.amount));
-    if (!amount || amount <= 0) fail('مبلغ شارژ باید بیشتر از صفر باشد.', 400, { amount: ['مبلغ معتبر وارد کنید.'] });
-    db.walletBalance += amount;
-    const tx = { id: newUuid(), amount: String(amount), transaction_type: 'DEPOSIT', status: 'SUCCESS', description: body.description || 'شارژ کیف پول پارتمان', created_at: now() };
+    const amount = moneyInput(body.amount);
+    if (amount === null || compareMoney(amount, 0) <= 0) fail('مبلغ شارژ باید بیشتر از صفر باشد.', 400, { amount: ['مبلغ معتبر وارد کنید.'] });
+    db.walletBalance = sumMoney([db.walletBalance, amount]);
+    const tx = { id: newUuid(), amount, transaction_type: 'DEPOSIT', status: 'SUCCESS', description: body.description || 'شارژ کیف پول پارتمان', created_at: now() };
     db.walletTransactions.unshift(tx); saveDb();
     return okEnvelope(op, { status: 'SUCCESS', balance: String(db.walletBalance), payment_url: null }, 'کیف پول شما با موفقیت شارژ شد');
   }
@@ -1509,6 +1994,8 @@ export async function handleMockRequest(op, args = {}, helpers) {
     if (!p) fail('نظرسنجی پیدا نشد.', 404);
     const ids = Array.isArray(body.option_ids) ? body.option_ids : [];
     if (!ids.length) fail('یکی از گزینه‌ها را انتخاب کنید.', 400, { option_ids: ['لطفاً ابتدا یک گزینه انتخاب کنید.'] });
+    const optionIds = new Set((p.options || []).map((option) => option.id));
+    if (ids.some((id) => !optionIds.has(id))) fail('گزینهٔ انتخاب‌شده به این نظرسنجی تعلق ندارد.', 400, { option_ids: ['گزینهٔ نامعتبر است.'] });
     const voteEntry = db._pollVotes[p.id]?.[claims?.user_id || db.activeUserId];
     if (voteEntry && !p.allow_change_vote) fail('امکان تغییر رأی برای این نظرسنجی غیرفعال است.', 400);
     if (!db._pollVotes[p.id]) db._pollVotes[p.id] = {};
@@ -1553,7 +2040,11 @@ export async function handleMockRequest(op, args = {}, helpers) {
   }
   if (path === '/chat/rooms/' && method === 'GET') return okEnvelope(op, db.rooms.map((r) => ({ ...r, member_count: 12, peer_online: true })), 'گفتگوهای شما دریافت شدند');
   if (path === '/chat/rooms/inbox/' && method === 'GET') return okEnvelope(op, db.rooms.map((r) => ({ ...r, peer_online: true })), 'صندوق ورودی ساختمان دریافت شد');
-  if (path === '/chat/rooms/groups/status/' && method === 'GET') return okEnvelope(op, { exists: db.rooms.some((r) => r.room_type === 'group') }, 'وضعیت گروه بررسی شد');
+  if (path === '/chat/rooms/groups/status/' && method === 'GET') {
+    const scope = reportScope(db, claims);
+    const rooms = filterScopeRecords(db, db.rooms, scope, '/chat/rooms/');
+    return okEnvelope(op, { exists: rooms.some((room) => room.room_type === 'group') }, 'وضعیت گروه بررسی شد');
+  }
   if (path === '/chat/rooms/groups/' && method === 'POST') {
     if (!body.name) fail('نام گروه الزامی است.', 400, { name: ['نام گروه را وارد کنید.'] });
     const r = { id: newUuid(), name: body.name, title: body.name, room_type: 'group', unread_count: 0, updated_at: now() };
@@ -1619,11 +2110,17 @@ export async function handleMockRequest(op, args = {}, helpers) {
   // Global search.
   if (path === '/search/' && method === 'GET') {
     const q = query.q || '';
+    const scope = reportScope(db, claims);
+    const scoped = (rows, pathForScope = path) => filterScopeRecords(db, rows, scope, pathForScope);
     return okEnvelope(op, {
-      units: unitsForContext(db, claims).filter((u) => matchesQuery(u, q)).slice(0, 6),
-      bills: db.bills.filter((b) => matchesQuery(b, q)).slice(0, 5),
-      charges: db.charges.filter((c) => matchesQuery(c, q)).slice(0, 5),
-      services: [...db.vendors, ...db.tickets, ...db.amenities].filter((x) => matchesQuery(x, q)).slice(0, 5),
+      units: scoped(unitsForContext(db, claims), '/units/').filter((u) => matchesQuery(u, q)).slice(0, 6),
+      bills: scoped(db.bills, '/bills/').filter((b) => matchesQuery(b, q)).slice(0, 5),
+      charges: scoped(db.charges, '/charges/').filter((c) => matchesQuery(c, q)).slice(0, 5),
+      services: [
+        ...scoped(db.vendors, '/vendors/'),
+        ...scoped(db.tickets, '/maintenance/tickets/'),
+        ...scoped(db.amenities, '/amenities/'),
+      ].filter((x) => matchesQuery(x, q)).slice(0, 5),
     }, 'نتایج جست‌وجو دریافت شد');
   }
 
@@ -1650,11 +2147,35 @@ export async function handleMockRequest(op, args = {}, helpers) {
   return okEnvelope(op, op.body ? body : null, 'عملیات با موفقیت انجام شد');
 }
 
+export async function handleMockRequest(op, args = {}, helpers) {
+  const db = loadDb();
+  const claims = requireAuth(op, helpers, db);
+  if (claims) assertApartmentPathScope(db, op, args, claims);
+  // Public authentication/health routes and global account/role resources do
+  // not have an apartment scope. Authenticated building routes receive a
+  // per-request scope on a cloned operation object, so concurrent requests
+  // cannot leak one another's context through module-level state.
+  if (!claims || !shouldScopeList(op.path)) return handleMockRequestUnscoped(op, args, helpers);
+  const scope = reportScope(db, claims);
+  const scopedOp = Object.create(op);
+  scopedOp.__mockScope = { db, claims, scope, method: op.method };
+  scopedOp.__mockQuery = args.query || {};
+  assertRequestTargetScope(db, scopedOp, args, scope);
+  if (op.method !== 'GET') {
+    assertBodyScope(db, scopedOp, args, scope);
+    assertManagerWriteRole(scopedOp, scope);
+  }
+  const before = op.method === 'GET' ? null : snapshotBuildingIds(db);
+  const result = await handleMockRequestUnscoped(scopedOp, args, helpers);
+  if (before) stampBuildingWrites(db, before, scope);
+  return result;
+}
+
 function toArraySafe(v) { return Array.isArray(v) ? v : toArray(v); }
 
 function scopeFilter(list, query) { return list; }
 
-function unitsForContext(db, claims) { return managerScopeUnits(db, claims); }
+function unitsForContext(db, claims) { return reportScope(db, claims).units; }
 
 function unitsForOwnerContext() { return []; }
 
@@ -1671,9 +2192,8 @@ function updateUnitRole(u, body) {
 }
 
 function residentBills(db, claims) {
-  const ctx = activeContext(db, claims);
-  const unit = ctx.unit_id || UNIT12_ID;
-  return db.bills.filter((b) => b.unit_id === unit);
+  const scope = reportScope(db, claims);
+  return db.bills.filter((bill) => scope.unitIds.has(bill.unit_id));
 }
 
 function enrichAssetList(db, arr) {
@@ -1681,49 +2201,195 @@ function enrichAssetList(db, arr) {
 }
 
 function calcFundBalance(db, fund) {
-  let sum = Number(fund.opening_balance || 0);
+  let sum = moneyInput(fund.opening_balance) || '0';
   for (const e of db.fundEntries.filter((x) => x.fund_id === fund.id)) {
-    if (e.direction === 'debit') sum -= Number(e.amount || 0);
-    else sum += Number(e.amount || 0);
+    const amount = moneyInput(e.amount);
+    if (amount === null) continue;
+    sum = sumMoney([sum, e.direction === 'debit' ? negateMoney(amount) : amount]);
   }
   return sum;
 }
 
 function walletDebit(db, op, helpers, type, body, message) {
-  const amount = Number(toEnglishDigits(body.amount));
-  if (!amount || amount <= 0) fail('مبلغ باید بزرگ‌تر از صفر باشد.', 400, { amount: ['مبلغ معتبر وارد کنید.'] });
-  if (db.walletBalance < amount) fail('موجودی کیف پول برای این پرداخت کافی نیست. ابتدا کیف پول خود را شارژ کنید.', 400, { amount: ['موجودی کافی نیست.'] });
-  db.walletBalance -= amount;
-  const tx = { id: newUuid(), amount: String(amount), transaction_type: type, status: 'SUCCESS', description: body.description || '', created_at: now() };
+  const amount = moneyInput(body.amount);
+  if (amount === null || compareMoney(amount, 0) <= 0) fail('مبلغ باید بزرگ‌تر از صفر باشد.', 400, { amount: ['مبلغ معتبر وارد کنید.'] });
+  if (compareMoney(db.walletBalance, amount) < 0) fail('موجودی کیف پول برای این پرداخت کافی نیست. ابتدا کیف پول خود را شارژ کنید.', 400, { amount: ['موجودی کافی نیست.'] });
+  db.walletBalance = sumMoney([db.walletBalance, negateMoney(amount)]);
+  const tx = { id: newUuid(), amount, transaction_type: type, status: 'SUCCESS', description: body.description || '', created_at: now() };
   db.walletTransactions.unshift(tx); saveDb();
   return okEnvelope(op, cleanWalletTx(tx), message);
 }
 
 function buildOwnerData(db, claims) {
-  const units = ownedUnits(db, claims);
-  const ids = units.map((u) => u.id);
-  const bills = db.bills.filter((b) => ids.includes(b.unit_id));
-  const debt = bills.filter((b) => b.status !== 'paid').reduce((s, b) => s + b.amount, 0);
-  return { units, bills, summary: { total_units: units.length, unpaid_bills: bills.filter((b) => b.status !== 'paid').length, total_debt: debt, active_residents: units.filter((u) => u.status !== 'vacant').length } };
+  const scope = reportScope(db, claims);
+  const units = scope.units;
+  const ids = new Set(units.map((unit) => unit.id));
+  const bills = db.bills.filter((bill) => ids.has(bill.unit_id));
+  const debt = sumMoney(bills.filter((bill) => bill.status !== 'paid').map((bill) => moneyInput(bill.amount) || '0'));
+  return { units, bills, summary: { total_units: units.length, unpaid_bills: bills.filter((bill) => bill.status !== 'paid').length, total_debt: debt, active_residents: units.filter((unit) => unit.status !== 'vacant').length } };
 }
 
-function buildManagerMetrics(db, claims) {
-  const list = unitsForContext(db, claims);
-  const total = list.length || 24;
-  const occupied = list.filter((u) => u.status !== 'vacant').length || 21;
-  const unpaid = db.bills.filter((b) => b.status !== 'paid' && list.some((u) => u.id === b.unit_id));
-  const paid = db.bills.filter((b) => b.status === 'paid' && list.some((u) => u.id === b.unit_id));
+function moneyOrZero(value) {
+  if (value === undefined || value === null || value === '') return '0';
+  return moneyInput(value) || '0';
+}
+
+function jalaliMonth(value) {
+  if (!value) return null;
+  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10)))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const jalali = toJalali(date);
+  if (!jalali) return null;
+  return { key: `${jalali.jy}-${jalali.jm}`, label: JALALI_MONTHS[jalali.jm - 1] || String(jalali.jm), jy: jalali.jy, jm: jalali.jm };
+}
+
+function recentJalaliMonths(count) {
+  const current = jalaliMonth(new Date());
+  if (!current) return [];
+  return Array.from({ length: count }, (_, index) => {
+    const absolute = current.jy * 12 + current.jm - 1 - (count - index - 1);
+    const jy = Math.floor(absolute / 12);
+    const jm = ((absolute % 12) + 12) % 12 + 1;
+    return { key: `${jy}-${jm}`, label: JALALI_MONTHS[jm - 1], jy, jm };
+  });
+}
+
+function recordMonth(record, fields) {
+  for (const field of fields) {
+    const month = jalaliMonth(record?.[field]);
+    if (month) return month;
+  }
+  return null;
+}
+
+function buildFinancialReport(db, claims, apartmentId) {
+  const scope = reportScope(db, claims, apartmentId);
+  const bills = db.bills.filter((bill) => scope.unitIds.has(bill.unit_id));
+  const paidBills = bills.filter((bill) => bill.status === 'paid');
+  const collectedTotal = sumMoney(paidBills.map((bill) => moneyOrZero(bill.amount ?? bill.total_amount)));
+  const totalCharge = sumMoney(bills.map((bill) => moneyOrZero(bill.amount ?? bill.total_amount)));
+
+  const scopedIncomes = filterScopeRecords(db, db.incomes, scope);
+  const scopedExpenses = filterScopeRecords(db, db.expenses, scope);
+  const scopedFundEntries = filterScopeRecords(db, db.fundEntries, scope);
+  const scopedFunds = filterScopeRecords(db, db.funds, scope);
+
+  // Incomes without an amount are represented by cash-book credit entries.
+  // Internal transfers and opening deposits are balance movements, not income.
+  const amountIncomes = scopedIncomes.filter((entry) => entry.amount !== undefined && entry.amount !== null && moneyInput(entry.amount) !== null);
+  const incomeEntries = amountIncomes.length
+    ? amountIncomes
+    : scopedFundEntries.filter((entry) => entry.direction === 'credit' && !['transfer_in', 'deposit'].includes(entry.entry_type));
+  // Expenses are the accounting source; cash-book debits are the fallback when
+  // no expense records have been entered yet.
+  const expenseEntries = scopedExpenses.length
+    ? scopedExpenses
+    : scopedFundEntries.filter((entry) => entry.direction === 'debit' && entry.entry_type !== 'transfer_out');
+  const incomeTotal = sumMoney(incomeEntries.map((entry) => moneyOrZero(entry.amount)));
+  const expenseTotal = sumMoney(expenseEntries.map((entry) => moneyOrZero(entry.amount)));
+  const balance = sumMoney(scopedFunds.map((fund) => calcFundBalance(db, fund)));
+
+  const categoryTotals = new Map();
+  for (const entry of expenseEntries) {
+    const label = entry.category || entry.title || 'سایر هزینه‌ها';
+    categoryTotals.set(label, sumMoney([categoryTotals.get(label) || '0', moneyOrZero(entry.amount)]));
+  }
+  const items = [...categoryTotals.entries()]
+    .map(([label, amount]) => ({
+      label,
+      amount,
+      value: compareMoney(expenseTotal, 0) > 0 ? divideMoney(multiplyMoney(amount, '100'), expenseTotal, 2) : '0',
+    }))
+    .filter((item) => compareMoney(item.amount, 0) > 0);
+
+  const monthly = recentJalaliMonths(3).map((month) => {
+    const monthIncome = sumMoney(incomeEntries
+      .filter((entry) => recordMonth(entry, ['income_date', 'occurred_at', 'created_at'])?.key === month.key)
+      .map((entry) => moneyOrZero(entry.amount)));
+    const monthExpense = sumMoney(expenseEntries
+      .filter((entry) => recordMonth(entry, ['expense_date', 'occurred_at', 'created_at'])?.key === month.key)
+      .map((entry) => moneyOrZero(entry.amount)));
+    const monthBills = bills.filter((bill) => recordMonth(bill, ['due_date', 'created_at'])?.key === month.key);
+    const monthPaid = monthBills.filter((bill) => bill.status === 'paid');
+    const monthTotal = sumMoney(monthBills.map((bill) => moneyOrZero(bill.amount ?? bill.total_amount)));
+    const monthCollected = sumMoney(monthPaid.map((bill) => moneyOrZero(bill.amount ?? bill.total_amount)));
+    return {
+      label: month.label,
+      income: monthIncome,
+      expense: monthExpense,
+      collected: compareMoney(monthTotal, 0) > 0 ? divideMoney(multiplyMoney(monthCollected, '100'), monthTotal, 0) : '0',
+    };
+  });
+
   return {
-    currency: 'IRR', properties: 2, total_properties: 2, total_units: total, units: total,
-    occupied_units: occupied, occupied, vacant_units: Math.max(0, total - occupied), occupancy_rate: Number(((occupied / total) * 100).toFixed(1)),
-    rent_collected: paid.reduce((s, b) => s + Number(b.amount || 0), 0) + 184500000, collected_amount: 184500000,
-    collected_count: paid.length, rent_target_count: Math.max(paid.length, 24), total_bills_count: paid.length + unpaid.length || 72,
-    maintenance_open: db.tickets.filter((t) => ['open', 'in_progress', 'waiting'].includes(t.status)).length,
-    maint_request: db.tickets.length,
-    monthly_occupancy: [{ label: 'فروردین', value: 78 }, { label: 'اردیبهشت', value: 83 }, { label: 'خرداد', value: 71 }, { label: 'تیر', value: 95 }, { label: 'مرداد', value: 86 }, { label: 'شهریور', value: 92 }, { label: 'مهر', value: 96 }],
+    currency: 'IRR', income_total: incomeTotal, expense_total: expenseTotal,
+    collected_total: collectedTotal, total_charge: totalCharge, balance, items, monthly,
+  };
+}
+
+function buildOccupancyReport(db, claims, apartmentId) {
+  const units = reportScope(db, claims, apartmentId).units;
+  const isOccupied = (unit) => unit.status !== 'vacant' && unit.status !== 'inactive';
+  const occupied = units.filter(isOccupied).length;
+  const occupancyRate = units.length
+    ? divideMoney(multiplyMoney(String(occupied), '100'), String(units.length), 1)
+    : '0';
+  const floors = new Map();
+  for (const unit of units) {
+    const profile = db.unitProfiles.find((item) => item.unit_id === unit.id);
+    const floor = Number(unit.floor ?? profile?.floor ?? 0);
+    if (!floors.has(floor)) floors.set(floor, { total: 0, occupied: 0 });
+    const row = floors.get(floor);
+    row.total += 1;
+    if (isOccupied(unit)) row.occupied += 1;
+  }
+  const byFloor = [...floors.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([floor, row]) => ({ label: `طبقه ${toFaDigits(floor + 1)}`, ...row }));
+  // The mock has no historical occupancy snapshots; use the current measured
+  // rate rather than inventing a separate trend for each month.
+  const monthly = recentJalaliMonths(6).map((month) => ({ label: month.label, value: occupancyRate }));
+  return {
+    total_units: units.length,
+    occupied_units: occupied,
+    vacant_units: units.length - occupied,
+    occupancy_rate: occupancyRate,
+    monthly,
+    by_floor: byFloor,
+  };
+}
+
+function buildManagerMetrics(db, claims, apartmentId) {
+  const scope = reportScope(db, claims, apartmentId);
+  const list = scope.units;
+  const occupancy = buildOccupancyReport(db, claims, apartmentId);
+  const total = list.length;
+  const occupied = occupancy.occupied_units;
+  const bills = db.bills.filter((bill) => scope.unitIds.has(bill.unit_id));
+  const unpaid = bills.filter((bill) => bill.status !== 'paid');
+  const paid = bills.filter((bill) => bill.status === 'paid');
+  const collected = sumMoney(paid.map((bill) => moneyOrZero(bill.amount ?? bill.total_amount)));
+  const totalCharge = sumMoney(bills.map((bill) => moneyOrZero(bill.amount ?? bill.total_amount)));
+  const collectionRate = compareMoney(totalCharge, 0) > 0
+    ? divideMoney(multiplyMoney(collected, '100'), totalCharge, 0)
+    : '0';
+  const propertyIds = new Set(list.map((unit) => unit.apartment_id).filter(Boolean));
+  const propertyCount = propertyIds.size || (scope.apartment_id ? 1 : db.apartments.length || 1);
+  const tickets = db.tickets.filter((ticket) => scope.unitIds.has(ticket.unit_id));
+  const settlements = db.settlements.filter((settlement) => scope.unitIds.has(settlement.unit || settlement.unit_id));
+  return {
+    currency: 'IRR', properties: propertyCount, total_properties: propertyCount, total_units: total, units: total,
+    occupied_units: occupied, occupied, vacant_units: occupancy.vacant_units, occupancy_rate: occupancy.occupancy_rate,
+    rent_collected: collected, collected_amount: collected, total_charge: totalCharge, collection_rate: collectionRate,
+    collected_count: paid.length, rent_target_count: Math.max(paid.length, total), total_bills_count: bills.length,
+    maintenance_open: tickets.filter((ticket) => ['open', 'in_progress', 'waiting'].includes(ticket.status)).length,
+    maint_request: tickets.length,
+    monthly_occupancy: occupancy.monthly.map(({ label, value }) => ({ label, value })),
     recent_activity: [
-      ...db.settlements.slice(0, 3).map((s) => ({ id: s.id, title: `پرداخت شارژ ثبت شد برای ${db.units.find((u) => u.id === s.unit)?.title || 'یک واحد'}`, amount: s.amount, type: 'payment', created_at: s.created_at, status: 'paid' })),
-      ...db.tickets.slice(0, 3).map((t) => ({ id: t.id, title: t.title, type: 'ticket', status: t.status, created_at: t.created_at })),
+      ...settlements.slice(0, 3).map((settlement) => ({ id: settlement.id, title: `پرداخت شارژ ثبت شد برای ${db.units.find((unit) => unit.id === settlement.unit)?.title || 'یک واحد'}`, amount: settlement.amount, type: 'payment', created_at: settlement.created_at, status: 'paid' })),
+      ...tickets.slice(0, 3).map((ticket) => ({ id: ticket.id, title: ticket.title, type: 'ticket', status: ticket.status, created_at: ticket.created_at })),
     ].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)),
   };
 }

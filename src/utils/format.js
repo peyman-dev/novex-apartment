@@ -5,7 +5,8 @@ export function toEnglishDigits(value = '') {
   return String(value)
     .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String(ARABIC_DIGITS.indexOf(d)))
-    .replace(/[٬,]/g, '');
+    .replace(/[٬,]/g, '')
+    .replace(/٫/g, '.');
 }
 
 export function toPersianDigits(value = '') {
@@ -35,11 +36,173 @@ export function formatNumber(value, options = {}) {
   return formatted;
 }
 
+/**
+ * Normalize a money input without converting it to a floating-point number.
+ * The returned value remains a decimal string until the API boundary.
+ */
+export function cleanMoneyString(value, precision = 2) {
+  if (value === undefined || value === null || value === '') return '';
+  const maxPrecision = Number.isFinite(Number(precision)) ? Math.max(0, Math.floor(Number(precision))) : 2;
+  const raw = toEnglishDigits(String(value)).trim();
+  const sign = raw.startsWith('-') ? '-' : '';
+  const clean = raw.replace(/[^\d.]/g, '');
+  const dot = clean.indexOf('.');
+  if (dot < 0) return clean ? `${sign}${clean}` : '';
+  const whole = clean.slice(0, dot) || '0';
+  const fraction = clean.slice(dot + 1).replace(/\./g, '').slice(0, maxPrecision);
+  if (!maxPrecision) return `${sign}${whole}`;
+  return `${sign}${whole}.${fraction}`;
+}
+
+// Parse decimal/scientific notation into an integer and a decimal scale.
+// This is deliberately independent of Number for the authoritative value.
+function parseDecimal(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const text = toEnglishDigits(String(value)).trim().replace(/[\s_]/g, '');
+  if (!text) return null;
+  const match = text.match(/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
+  if (!match || (!match[2] && !match[3])) return null;
+  const exponent = match[4] ? Number(match[4]) : 0;
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 1000) return null;
+  let digits = `${match[2] || '0'}${match[3] || ''}` || '0';
+  let scale = (match[3] || '').length - exponent;
+  if (scale < 0) {
+    digits += '0'.repeat(-scale);
+    scale = 0;
+  }
+  digits = digits.replace(/^0+(?=\d)/, '');
+  try {
+    const sign = match[1] === '-' ? -1n : 1n;
+    return { units: sign * BigInt(digits), scale };
+  } catch {
+    return null;
+  }
+}
+
+function decimalToString({ units, scale }) {
+  const negative = units < 0n;
+  let digits = (negative ? -units : units).toString();
+  if (scale > 0) {
+    digits = digits.padStart(scale + 1, '0');
+    const split = digits.length - scale;
+    const whole = digits.slice(0, split) || '0';
+    const fraction = digits.slice(split);
+    return `${negative ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
+  }
+  return `${negative ? '-' : ''}${digits}`;
+}
+
+function decimalEquals(a, b) {
+  const scale = Math.max(a.scale, b.scale);
+  const left = a.units * (10n ** BigInt(scale - a.scale));
+  const right = b.units * (10n ** BigInt(scale - b.scale));
+  return left === right;
+}
+
+/** Multiply two exact decimals while retaining their combined scale. */
+export function multiplyMoney(a, b) {
+  const left = parseDecimal(a);
+  const right = parseDecimal(b);
+  if (!left || !right) throw new TypeError('ضرب مبالغ فقط با مقادیر اعشاری معتبر انجام می‌شود.');
+  return decimalToString({ units: left.units * right.units, scale: left.scale + right.scale });
+}
+
+/** Negate an exact decimal without changing its scale. */
+export function negateMoney(value) {
+  const parsed = parseDecimal(value);
+  if (!parsed) throw new TypeError(`مبلغ «${value}» برای منفی‌سازی معتبر نیست.`);
+  return decimalToString({ units: -parsed.units, scale: parsed.scale });
+}
+
+/** Compare two exact decimal amounts without converting them to Number. */
+export function compareMoney(a, b) {
+  const left = parseDecimal(a);
+  const right = parseDecimal(b);
+  if (!left || !right) throw new TypeError('مقایسهٔ مبالغ فقط با مقادیر اعشاری معتبر انجام می‌شود.');
+  const scale = Math.max(left.scale, right.scale);
+  const leftUnits = left.units * (10n ** BigInt(scale - left.scale));
+  const rightUnits = right.units * (10n ** BigInt(scale - right.scale));
+  return leftUnits < rightUnits ? -1 : leftUnits > rightUnits ? 1 : 0;
+}
+
+/** Divide two exact decimals and round half away from zero at the requested scale. */
+export function divideMoney(value, divisor, precision = 0) {
+  const parsed = parseDecimal(value);
+  const parsedDivisor = parseDecimal(divisor);
+  if (!parsed || !parsedDivisor) throw new TypeError('تقسیم مبلغ نیاز به دو مقدار اعشاری معتبر دارد.');
+  if (parsedDivisor.units === 0n) throw new RangeError('مقسوم‌علیه نمی‌تواند صفر باشد.');
+  const places = Number.isFinite(Number(precision)) ? Math.max(0, Math.floor(Number(precision))) : 0;
+  const negative = (parsed.units < 0n) !== (parsedDivisor.units < 0n);
+  let numerator = parsed.units < 0n ? -parsed.units : parsed.units;
+  let denominator = parsedDivisor.units < 0n ? -parsedDivisor.units : parsedDivisor.units;
+  // value / divisor = (value.units / divisor.units) * 10^(divisor.scale-value.scale).
+  // Move the requested output scale into the same integer ratio.
+  const exponent = parsedDivisor.scale - parsed.scale + places;
+  if (exponent >= 0) numerator *= 10n ** BigInt(exponent);
+  else denominator *= 10n ** BigInt(-exponent);
+  let quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  if (remainder * 2n >= denominator) quotient += 1n;
+  return decimalToString({ units: negative ? -quotient : quotient, scale: places });
+}
+
+/**
+ * Serialize an exact decimal to a contract-required JSON number only when the
+ * round-trip is lossless. Unsafe values are rejected instead of being rounded.
+ */
+export function moneyToApiNumber(value) {
+  if (value === undefined || value === null || value === '') return 0;
+  const parsed = parseDecimal(value);
+  if (!parsed) throw new TypeError(`مبلغ «${value}» برای ارسال معتبر نیست.`);
+  const numeric = Number(decimalToString(parsed));
+  if (!Number.isFinite(numeric) || Math.abs(numeric) > Number.MAX_SAFE_INTEGER) {
+    throw new RangeError('مبلغ برای ارسال در قرارداد API بیش از حد بزرگ است.');
+  }
+  const roundTrip = parseDecimal(String(numeric));
+  if (!roundTrip || !decimalEquals(parsed, roundTrip)) {
+    throw new RangeError('دقت این مبلغ در نوع عددی قرارداد API قابل حفظ نیست؛ مقدار را اصلاح کنید.');
+  }
+  return numeric;
+}
+
+/** Add financial amounts exactly, retaining the greatest input precision. */
+export function sumMoney(values = []) {
+  const list = Array.isArray(values) ? values : [values];
+  let total = { units: 0n, scale: 0 };
+  for (const value of list) {
+    if (value === undefined || value === null || value === '') continue;
+    const parsed = parseDecimal(value);
+    if (!parsed) throw new TypeError(`مبلغ «${value}» برای محاسبه معتبر نیست.`);
+    const scale = Math.max(total.scale, parsed.scale);
+    total = {
+      units: total.units * (10n ** BigInt(scale - total.scale))
+        + parsed.units * (10n ** BigInt(scale - parsed.scale)),
+      scale,
+    };
+  }
+  return decimalToString(total);
+}
+
+/** Average with explicit rounding instead of floating-point division. */
+export function averageMoney(values = [], precision = 0) {
+  const list = (Array.isArray(values) ? values : [values]).filter((v) => v !== undefined && v !== null && v !== '');
+  if (!list.length) return '0';
+  return divideMoney(sumMoney(list), BigInt(list.length), precision);
+}
+
 export function formatMoney(value, currency = 'IRR', withUnit = true) {
   if (value === null || value === undefined || value === '') return '—';
-  const clean = toEnglishDigits(value);
-  const n = Number(clean);
-  const body = Number.isFinite(n) ? formatNumber(n) : toPersianDigits(clean);
+  const parsed = parseDecimal(value);
+  let body;
+  if (parsed) {
+    const [whole, fraction] = decimalToString(parsed).split('.');
+    const sign = whole.startsWith('-') ? '-' : '';
+    const digits = whole.replace('-', '');
+    const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+    body = toPersianDigits(`${sign}${grouped}${fraction !== undefined ? `.${fraction}` : ''}`).replace('.', '٫');
+  } else {
+    body = toPersianDigits(toEnglishDigits(value));
+  }
   if (!withUnit) return body;
   const unit = currency === 'IRR' ? 'ریال' : currency === 'IRT' || currency === 'TOMAN' ? 'تومان' : currency;
   return `${body} ${unit}`;

@@ -1,5 +1,5 @@
-import React, { useId } from 'react';
-import { Loader2, AlertCircle, Inbox, Lock, SearchX, RefreshCw, ChevronLeft } from 'lucide-react';
+import React from 'react';
+import { Loader2, AlertCircle, Inbox, Lock, SearchX, RefreshCw, ChevronLeft, ArrowRight } from 'lucide-react';
 import { initials, formatMoney, formatNumber, formatDateTime, toPersianDigits } from '../utils/format.js';
 import { statusLabel, fieldLabel, ROLE_LABELS } from '../utils/labels.js';
 
@@ -21,8 +21,8 @@ export function Button({
       {!loading && Icon && iconPosition === 'end' ? <Icon size={size === 'xs' ? 14 : size === 'sm' ? 16 : 19} strokeWidth={2} /> : null}
     </>
   );
-  if (href) return <a href={href} target={target} className={classes} onClick={onClick} {...rest}>{content}</a>;
-  return <button type={type} className={classes} disabled={disabled || loading} onClick={onClick} {...rest}>{content}</button>;
+  if (href) return <a href={href} target={target} rel={target === '_blank' ? 'noreferrer' : undefined} aria-disabled={disabled || loading || undefined} className={classes} onClick={(event) => { if (disabled || loading) { event.preventDefault(); return; } onClick?.(event); }} {...rest}>{content}</a>;
+  return <button type={type} className={classes} disabled={disabled || loading} aria-busy={loading || undefined} onClick={onClick} {...rest}>{content}</button>;
 }
 
 export function IconButton({ icon: Icon, label, size = 'md', variant = 'white', className, children, badge, ...rest }) {
@@ -35,20 +35,32 @@ export function IconButton({ icon: Icon, label, size = 'md', variant = 'white', 
 }
 
 export function Badge({ tone = 'gray', children, dot = false, className, icon: Icon, soft = true }) {
-  return <span className={cx('badge', `badge-${tone}`, soft && 'badge-soft', className)}>{dot && <i className="badge-dot" />}{Icon && <Icon size={13} />}{children}</span>;
+  return <span className={cx('badge', `badge-${tone}`, soft && 'badge-soft', className)}>{dot && <i className="badge-dot" aria-hidden="true" />}{Icon && <Icon size={13} aria-hidden="true" />}{children}</span>;
 }
 
+const STATUS_TONES = {
+  active: 'mint', paid: 'mint', success: 'mint', approved: 'mint', occupied: 'mint',
+  resolved: 'mint', delivered: 'mint', available: 'mint', completed: 'mint', unlocked: 'mint',
+  pending: 'amber', unpaid: 'amber', waiting: 'amber', medium: 'amber', received: 'amber',
+  partially_paid: 'blue', partial: 'blue', overdue: 'red', past_due: 'red', failed: 'red',
+  rejected: 'red', locked: 'red', urgent: 'red', denied: 'red',
+  in_progress: 'blue', open: 'blue', new: 'blue', high: 'blue',
+  sent: 'purple', issued: 'purple',
+};
+const STATUS_TEXT = {
+  success: 'موفق', partially_paid: 'پرداخت جزئی', partial: 'پرداخت جزئی', past_due: 'سررسید گذشته',
+};
+
 export function StatusBadge({ status, value, label }) {
-  const v = String(value ?? status ?? '').toLowerCase();
   const raw = value ?? status;
-  let tone = 'gray';
-  if (['active', 'paid', 'success', 'approved', 'occupied', 'resolved', 'delivered', 'available', 'completed', 'unlocked'].some((s) => v.includes(s))) tone = 'mint';
-  else if (['pending', 'unpaid', 'waiting', 'medium', 'received'].some((s) => v.includes(s)) || raw === 'PENDING') tone = 'amber';
-  else if (['overdue', 'failed', 'rejected', 'locked', 'urgent', 'denied'].some((s) => v.includes(s)) || raw === 'FAILED') tone = 'red';
-  else if (['in_progress', 'open', 'new', 'high'].some((s) => v.includes(s))) tone = 'blue';
-  else if (['sent', 'issued'].some((s) => v.includes(s))) tone = 'purple';
-  const text = label ?? (v === 'success' ? 'موفق' : statusLabel(raw));
+  const v = String(raw ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const tone = STATUS_TONES[v] || 'gray';
+  const text = label ?? STATUS_TEXT[v] ?? statusLabel(raw);
   return <Badge tone={tone} dot>{text}</Badge>;
+}
+
+export function FinancialStatusBadge({ status, label, ...props }) {
+  return <StatusBadge status={status} label={label ?? STATUS_TEXT[String(status || '').toLowerCase()]} {...props} />;
 }
 
 export function RoleBadge({ role }) {
@@ -56,23 +68,26 @@ export function RoleBadge({ role }) {
   return <Badge tone={tones[role] || 'gray'}>{ROLE_LABELS[role] || role || 'نقش نامشخص'}</Badge>;
 }
 
-const AVATAR_GRADIENTS = [
-  'linear-gradient(135deg,#5b72ff,#3f52d9)', 'linear-gradient(135deg,#26b99a,#12836e)',
-  'linear-gradient(135deg,#f5a524,#d97706)', 'linear-gradient(135deg,#9c6bff,#6a3de8)',
-  'linear-gradient(135deg,#ef6b7d,#c83d57)', 'linear-gradient(135deg,#3798f5,#2463c7)',
-];
 export function Avatar({ name = '', src, size = 'md', className, status = false }) {
   const hash = String(name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
   return (
     <span className={cx('avatar', `avatar-${size}`, className)}>
-      {src ? <img src={src} alt={name || 'تصویر پروفایل'} /> : <span className="avatar-initials" style={{ background: AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] }}>{initials(name)}</span>}
-      {status && <i className="avatar-online" />}
+      {src ? <img src={src} alt={name || 'تصویر پروفایل'} /> : <span className={cx('avatar-initials', `avatar-tone-${hash % 6}`)}>{initials(name)}</span>}
+      {status && <i className="avatar-online" aria-hidden="true" />}
     </span>
   );
 }
 
-export function Card({ children, className, padded = true, flat = false, hover = false, onClick, ...rest }) {
-  return <div className={cx('card', padded && 'card-padded', flat && 'card-flat', hover && 'card-hover', className)} onClick={onClick} {...rest}>{children}</div>;
+export function Card({ children, className, padded = true, flat = false, hover = false, onClick, onKeyDown, ...rest }) {
+  const handleKeyDown = (event) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented || event.target !== event.currentTarget || !onClick) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onClick(event);
+    }
+  };
+  return <div className={cx('card', padded && 'card-padded', flat && 'card-flat', hover && 'card-hover', className)} onClick={onClick} onKeyDown={onClick || onKeyDown ? handleKeyDown : undefined} {...rest} {...(onClick ? { role: 'button', tabIndex: 0 } : {})}>{children}</div>;
 }
 
 export function SectionCard({ title, subtitle, icon: Icon, actions, children, className, bodyClassName, padded = true, badge }) {
@@ -99,10 +114,10 @@ export function SectionCard({ title, subtitle, icon: Icon, actions, children, cl
 }
 
 export function StatCard({ icon: Icon, label, value, denominator, meta, tone = 'blue', className, onClick, trend, compact = false }) {
-  return (
-    <button type="button" className={cx('stat-card', `stat-tone-${tone}`, compact && 'stat-compact', onClick && 'stat-clickable', className)} onClick={onClick} disabled={!onClick} style={onClick ? {} : { cursor: 'default' }}>
+  const content = (
+    <>
       <div className="stat-top">
-        <span className="stat-icon">{Icon && <Icon size={21} strokeWidth={2} />}</span>
+        <span className="stat-icon">{Icon && <Icon size={21} strokeWidth={2} aria-hidden="true" />}</span>
         {trend !== undefined && trend !== null && <span className={cx('stat-trend', Number(trend) >= 0 ? 'up' : 'down')} dir="ltr">{Number(trend) > 0 ? '+' : ''}{trend}%</span>}
       </div>
       <div className="stat-label">{label}</div>
@@ -111,8 +126,12 @@ export function StatCard({ icon: Icon, label, value, denominator, meta, tone = '
         {denominator !== undefined && denominator !== null && <span className="stat-denominator">/{denominator}</span>}
       </div>
       {meta && <div className="stat-meta">{meta}</div>}
-    </button>
+    </>
   );
+  const classes = cx('stat-card', `stat-tone-${tone}`, compact && 'stat-compact', onClick && 'stat-clickable', className);
+  return onClick
+    ? <button type="button" className={classes} onClick={onClick}>{content}</button>
+    : <div className={classes}>{content}</div>;
 }
 
 export function ProgressBar({ value = 0, max = 100, tone = 'blue', height = 8, label, showValue = false }) {
@@ -128,15 +147,16 @@ export function ProgressBar({ value = 0, max = 100, tone = 'blue', height = 8, l
 }
 
 export function Tooltip({ text, children, position = 'top' }) {
+  const id = React.useId();
   if (!text) return children;
-  return <span className={cx('tooltip-host', `tooltip-${position}`)} tabIndex={0}>{children}<span className="tooltip-bubble" role="tooltip">{text}</span></span>;
+  return <span className={cx('tooltip-host', `tooltip-${position}`)} tabIndex={0} aria-describedby={id}>{children}<span id={id} className="tooltip-bubble" role="tooltip">{text}</span></span>;
 }
 
 export function PageHeader({ title, subtitle, eyebrow, icon: Icon, actions, back, onBack, badge, className }) {
   return (
     <div className={cx('page-header', className)}>
       <div className="page-header-main">
-        {back && <IconButton icon={requireArrowIcon()} variant="white" label="بازگشت" onClick={onBack} className="page-back-btn" />}
+        {back && <IconButton icon={ArrowRight} variant="white" label="بازگشت" onClick={onBack} className="page-back-btn" />}
         {Icon && !back && <span className="page-header-icon"><Icon size={23} /></span>}
         <div className="min-w-0">
           {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}
@@ -151,9 +171,6 @@ export function PageHeader({ title, subtitle, eyebrow, icon: Icon, actions, back
     </div>
   );
 }
-import { ArrowRight } from 'lucide-react';
-function requireArrowIcon() { return ArrowRight; }
-
 export function Alert({ tone = 'info', title, children, icon: Icon, action, className }) {
   const DefaultIcon = tone === 'danger' ? AlertCircle : AlertCircle;
   const I = Icon || DefaultIcon;
