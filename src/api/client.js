@@ -1,6 +1,56 @@
 import contractData from './contractData.js';
 import { ApiError, normalizeApiError } from './errors.js';
 import { toEnglishDigits } from '../utils/format.js';
+import {
+  getApiBaseUrl,
+  setApiBaseUrl,
+  getBaseUrl,
+  setBaseUrl,
+  resetBaseUrl,
+  getApiPrefix,
+  getGatewayBaseUrl,
+  getWsBaseUrl,
+  apiUrl,
+  gatewayUrl,
+  resolveApiPath,
+  resolveMediaUrl,
+  describeBaseUrl,
+  isValidBaseUrl,
+  isGatewayPath,
+  normalizeBaseUrl,
+  getEnvBaseUrl,
+  getConfiguredBaseUrl,
+  getRuntimeBaseUrl,
+  getBaseUrlSource,
+  BASE_URL_CHANGE_EVENT,
+  GATEWAY_PATHS,
+} from './config.js';
+
+// همهٔ اجزای برنامه می‌توانند BASE_URL را از همین جا (یا مستقیم از config.js) بگیرند.
+export {
+  getApiBaseUrl,
+  setApiBaseUrl,
+  getBaseUrl,
+  setBaseUrl,
+  resetBaseUrl,
+  getApiPrefix,
+  getGatewayBaseUrl,
+  getWsBaseUrl,
+  apiUrl,
+  gatewayUrl,
+  resolveApiPath,
+  resolveMediaUrl,
+  describeBaseUrl,
+  isValidBaseUrl,
+  isGatewayPath,
+  normalizeBaseUrl,
+  getEnvBaseUrl,
+  getConfiguredBaseUrl,
+  getRuntimeBaseUrl,
+  getBaseUrlSource,
+  BASE_URL_CHANGE_EVENT,
+  GATEWAY_PATHS,
+};
 
 export const contract = contractData;
 export const allOperations = Object.values(contractData.operations);
@@ -15,7 +65,6 @@ export function findOperationId(method, pathTemplate) {
 
 const STORAGE_KEYS = {
   tokens: 'parteman.tokens.v1',
-  apiBaseUrl: 'parteman.apiBaseUrl',
   context: 'parteman.context.v1',
 };
 
@@ -71,16 +120,6 @@ export function getAccessToken() {
   return memoryTokens.access || '';
 }
 
-export function getApiBaseUrl() {
-  const custom = ls?.getItem(STORAGE_KEYS.apiBaseUrl) || import.meta.env?.VITE_API_BASE_URL || contract.basePath;
-  return String(custom || contract.basePath).replace(/\/+$/, '');
-}
-
-export function setApiBaseUrl(url) {
-  if (url && String(url).trim()) ls?.setItem(STORAGE_KEYS.apiBaseUrl, String(url).trim().replace(/\/+$/, ''));
-  else ls?.removeItem(STORAGE_KEYS.apiBaseUrl);
-}
-
 export function getSavedContext() {
   try {
     const raw = ls?.getItem(STORAGE_KEYS.context);
@@ -129,11 +168,8 @@ function buildUrl(op, pathParams = {}, query = {}) {
     }
     return acc.replace(`{${p.name}}`, encodeURIComponent(value));
   }, op.path);
-  let base = getApiBaseUrl();
-  // Health & gateway probes are served at gateway root in openapi.yml (servers: http://localhost, ports 8081/8080), not under /api/v1.
-  if (['/healthz', '/readyz', '/go-healthz', '/gateway-stage'].includes(op.path)) {
-    base = base.replace(/\/api\/v1$/, '');
-  }
+  // مسیرهای healthz/readyz و ... در ریشهٔ درگاه سرو می‌شوند، بقیه زیر BASE_URL/api/v1.
+  const base = resolveApiPath(op.path);
   const params = new URLSearchParams();
   const allowed = new Set(op.queryParams.map((p) => p.name));
   for (const [key, value] of Object.entries(query || {})) {
@@ -244,7 +280,7 @@ async function refreshSession() {
     const refresh = getStoredTokens().refresh || memoryTokens.refresh;
     if (!refresh) throw new ApiError('نشست کاربری منقضی شده است. لطفاً دوباره وارد شوید.', { status: 401 });
     const op = operationMap.postauth_token_refresh;
-    const url = `${getApiBaseUrl()}${op.path}`;
+    const url = apiUrl(op.path);
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -410,22 +446,8 @@ export function upload(operationId, formData, pathParams = {}, options = {}) {
 }
 
 export function getWebSocketUrl(pathWithRoom, extraQuery = {}) {
-  const explicit = import.meta.env?.VITE_WS_BASE_URL;
-  let base = explicit || '';
-  if (!base) {
-    const apiBase = getApiBaseUrl();
-    if (/^https?:\/\//i.test(apiBase)) {
-      const u = new URL(apiBase);
-      u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
-      u.pathname = '';
-      u.search = '';
-      base = u.toString().replace(/\/$/, '');
-    } else {
-      const proto = globalThis.location?.protocol === 'https:' ? 'wss:' : 'ws:';
-      base = `${proto}//${globalThis.location?.host || 'localhost'}`;
-    }
-  }
-  base = base.replace(/\/+$/, '');
+  // BASE_URL وب‌سوکت از پیکربندی مرکزی می‌آید (VITE_WS_BASE_URL یا مشتق از BASE_URL).
+  const base = getWsBaseUrl().replace(/\/+$/, '');
   const cleanPath = pathWithRoom.startsWith('/') ? pathWithRoom : `/${pathWithRoom}`;
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(extraQuery)) if (v) params.set(k, v);

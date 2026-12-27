@@ -8,6 +8,7 @@ import {
 import { Modal, useConfirm } from '../design-system/overlays.jsx';
 import { Avatar, Button, IconButton, Badge } from '../design-system/primitives.jsx';
 import { SmartForm } from './SmartForm.jsx';
+import ServerBaseUrlField from './ServerBaseUrlField.jsx';
 import { useToast } from '../design-system/toast.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useData, useQuery } from '../contexts/DataContext.jsx';
@@ -399,6 +400,10 @@ function ConnectionTab() {
 
   return (
     <div className="stack">
+      <div className="setdlg-block">
+        <ServerBaseUrlField />
+      </div>
+
       <div className="setdlg-block">
         <div className="between wrap gap-10">
           <h4 className="setdlg-block-title">وضعیت اتصال</h4>

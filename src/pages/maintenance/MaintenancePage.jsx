@@ -11,6 +11,7 @@ import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
 import { formatMoney, formatDateTime, toPersianDigits, fileToDataUrl } from '../../utils/format.js';
 import { TICKET_STATUS_OPTS, PRIORITY_OPTS, valueLabel } from '../../utils/options.js';
 import { statusLabel } from '../../utils/labels.js';
+import { resolveMediaUrl } from '../../api/client.js';
 
 const ticketFields = [
   { name: 'title', label: 'عنوان مشکل / خرابی', required: true, full: true, placeholder: 'مثلاً آب‌بندی شیر اصلی موتورخانه' },
@@ -278,9 +279,15 @@ function TicketDetailModal({ ticketId }) {
         </div>
         {attachments.length > 0 && (
           <div className="row wrap gap-8">
-            {attachments.map((a, i) => (
-              typeof a === 'string' && a.startsWith('data:image') ? <img key={i} src={a} alt="پیوست" style={{ width: 110, height: 90, objectFit: 'cover', borderRadius: 12, border: '1px solid #e7e9f7' }} /> : <Badge key={i} tone="gray">فایل ضمیمه {toPersianDigits(i + 1)}</Badge>
-            ))}
+            {attachments.map((a, i) => {
+              const resolved = resolveMediaUrl(typeof a === 'string' ? a : (a?.url || a?.file || a?.attachment || ''));
+              const isImage = Boolean(resolved) && (/^data:image\//i.test(resolved) || /^blob:/i.test(resolved) || /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(resolved) || resolved.includes('/media/'));
+              return isImage
+                ? <a key={i} href={resolved} target="_blank" rel="noreferrer"><img src={resolved} alt="پیوست" style={{ width: 110, height: 90, objectFit: 'cover', borderRadius: 12, border: '1px solid #e7e9f7' }} /></a>
+                : resolved
+                  ? <a key={i} href={resolved} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}><Badge tone="gray">فایل ضمیمه {toPersianDigits(i + 1)}</Badge></a>
+                  : <Badge key={i} tone="gray">فایل ضمیمه {toPersianDigits(i + 1)}</Badge>;
+            })}
           </div>
         )}
       </div>

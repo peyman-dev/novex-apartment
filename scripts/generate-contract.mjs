@@ -96,7 +96,8 @@ for (const [path, methods] of Object.entries(spec.paths)) {
 const contract = {
   title: spec.info.title,
   version: spec.info.version,
-  basePath: '/api/v1',
+  // پیشوند API از محیط خوانده می‌شود؛ منبع نهایی آدرس‌ها همان BASE_URL در src/api/config.js است.
+  basePath: (process.env.VITE_API_PREFIX || '/api/v1').replace(/\/+$/, '') || '/api/v1',
   roles: ['manager', 'owner', 'resident', 'super_admin'],
   tags: (spec.tags || []).map((t) => t.name),
   totalOperations: Object.keys(operations).length,

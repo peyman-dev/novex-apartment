@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { resolveMediaUrl } from '../api/config.js';
 import { Loader2, AlertCircle, Inbox, Lock, SearchX, RefreshCw, ChevronLeft } from 'lucide-react';
 import { initials, formatMoney, formatNumber, formatDateTime, toPersianDigits } from '../utils/format.js';
 import { statusLabel, fieldLabel, ROLE_LABELS } from '../utils/labels.js';
@@ -63,9 +64,10 @@ const AVATAR_GRADIENTS = [
 ];
 export function Avatar({ name = '', src, size = 'md', className, status = false }) {
   const hash = String(name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const resolvedSrc = src ? resolveMediaUrl(src) : '';
   return (
     <span className={cx('avatar', `avatar-${size}`, className)}>
-      {src ? <img src={src} alt={name || 'تصویر پروفایل'} /> : <span className="avatar-initials" style={{ background: AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] }}>{initials(name)}</span>}
+      {resolvedSrc ? <img src={resolvedSrc} alt={name || 'تصویر پروفایل'} /> : <span className="avatar-initials" style={{ background: AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] }}>{initials(name)}</span>}
       {status && <i className="avatar-online" />}
     </span>
   );

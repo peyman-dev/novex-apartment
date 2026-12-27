@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Smartphone, Lock, KeyRound, UserCheck, Sparkles, Users, ShieldCheck, Home, PhoneCall, LogIn } from 'lucide-react';
+import { Building2, Smartphone, Lock, KeyRound, UserCheck, Sparkles, Users, ShieldCheck, Home, PhoneCall, LogIn, Settings2, ChevronDown } from 'lucide-react';
 import { Button, Alert } from '../../design-system/primitives.jsx';
 import { Input, Switch } from '../../design-system/form.jsx';
 import { useToast } from '../../design-system/toast.jsx';
@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 import { BuildingArt } from '../../assets/BuildingArt.jsx';
 import { isValidIranMobile, normalizePhone, toEnglishDigits } from '../../utils/format.js';
 import CaptchaWidget from './CaptchaWidget.jsx';
+import ServerBaseUrlField from '../../components/ServerBaseUrlField.jsx';
 
 export default function LoginPage() {
   const { loginWithPassword, completeSession, isAuthenticated } = useAuth();
@@ -35,6 +36,7 @@ export default function LoginPage() {
   const [regMethod, setRegMethod] = useState('captcha'); // captcha | direct
   const [otpLoginMode, setOtpLoginMode] = useState('login'); // login | register
   const [otpKind, setOtpKind] = useState('session'); // session | generic (for forgot)
+  const [serverOpen, setServerOpen] = useState(false);
 
   const clearMsgs = () => { setFieldErrors({}); setBanner(null); };
 
@@ -186,7 +188,23 @@ export default function LoginPage() {
             <span className="brand-mark" style={{ width: 44, height: 44, borderRadius: 14 }}><Building2 size={25} /></span>
             <span>پارتمان</span>
           </div>
+          <button
+            type="button"
+            className="link-btn row gap-4"
+            onClick={() => setServerOpen((v) => !v)}
+            aria-expanded={serverOpen}
+            title="تنظیم آدرس سرور (BASE_URL)"
+          >
+            <Settings2 size={15} /> آدرس سرور <ChevronDown size={14} style={{ transform: serverOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+          </button>
         </div>
+
+        {/* پیکربندی BASE_URL — از همین صفحه، پیش از ورود یا ثبت‌نام */}
+        {serverOpen && (
+          <div className="login-server-panel mb-16">
+            <ServerBaseUrlField compact onApplied={() => setServerOpen(false)} />
+          </div>
+        )}
 
         {isAuthenticated && (
           <Alert tone="info" className="mb-16" title="شما وارد حساب هستید" action={<Button size="xs" variant="primary" onClick={() => navigate('/dashboard')}>رفتن به داشبورد</Button>}>

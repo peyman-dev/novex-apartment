@@ -7,6 +7,12 @@
 .login-form-side { padding: 38px 44px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .login-logo-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 30px; gap: 12px; flex-wrap: wrap; }
 .login-logo-brand { display: flex; align-items: center; gap: 11px; font-size: 24px; font-weight: 900; color: var(--ink); }
+.login-server-panel {
+  border: 1px solid var(--line, #e7e9f7);
+  background: #fbfcff;
+  border-radius: 18px;
+  padding: 16px;
+}
 .login-welcome { margin-bottom: 22px; }
 .login-welcome h1 { font-size: 28px; font-weight: 900; letter-spacing: -.7px; }
 .login-welcome p { color: var(--muted); font-size: 13.5px; margin-top: 6px; }

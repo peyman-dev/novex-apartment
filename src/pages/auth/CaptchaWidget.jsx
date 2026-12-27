@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { Input, FormField } from '../../design-system/form.jsx';
 import { Button, IconButton, Badge } from '../../design-system/primitives.jsx';
-import { exec } from '../../api/client.js';
+import { exec, resolveMediaUrl } from '../../api/client.js';
 import { toEnglishDigits, toPersianDigits } from '../../utils/format.js';
 
 export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
@@ -22,7 +22,7 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
       const res = await exec('getauth_captcha');
       const data = res.data || res.raw || {};
       const inner = data.captcha_data || {};
-      setCaptcha({ token: data.token || inner.token, question: inner.question, image: data.image_url || inner.image_url });
+      setCaptcha({ token: data.token || inner.token, question: inner.question, image: resolveMediaUrl(data.image_url || inner.image_url) });
     } catch (err) {
       setError(err?.message || 'دریافت کد امنیتی انجام نشد.');
     } finally {

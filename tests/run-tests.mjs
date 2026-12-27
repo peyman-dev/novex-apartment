@@ -27,8 +27,10 @@ globalThis.window = globalThis.window || {
 
 const { default: contractData } = await import('../src/api/contractData.js');
 const {
-  exec, operationMap, allOperations, setTransportMode, setApiBaseUrl,
+  exec, operationMap, allOperations, setTransportMode, setApiBaseUrl, getApiBaseUrl,
   setTokenStore, clearTokens, getAccessToken, getStoredTokens, sanitizeBody, getWebSocketUrl,
+  setBaseUrl, getBaseUrl, getGatewayBaseUrl, describeBaseUrl, resolveMediaUrl, apiUrl, gatewayUrl,
+  normalizeBaseUrl, isValidBaseUrl, getWsBaseUrl, resetBaseUrl, getConfiguredBaseUrl,
 } = await import('../src/api/client.js');
 const {
   toPersianDigits, toEnglishDigits, normalizePhone, isValidIranMobile,
@@ -99,6 +101,81 @@ function firstId(items, label = 'items') {
 
 // Build a pool of real IDs fetched from API responses (never hardcoded UUIDs).
 const pool = {};
+
+// ---------------------------------------------------------------------------
+// 0. BASE_URL — تنها منبع حقیقت برای آدرس همهٔ سرویس‌ها
+// ---------------------------------------------------------------------------
+await test('BASE_URL: نرمال‌سازی ورودی‌های مختلف (دامنه، دامنه+مسیر، نسبی، محلی)', () => {
+  assertEq(normalizeBaseUrl('  https://api.example.com/  '), 'https://api.example.com', 'حذف اسلش انتهایی انجام نشد');
+  assertEq(normalizeBaseUrl(''), '', 'ورودی خالی باید خالی بماند');
+  assertEq(normalizeBaseUrl('api.example.com'), 'https://api.example.com', 'دامنهٔ عمومی باید https شود');
+  assertEq(normalizeBaseUrl('localhost:8081'), 'http://localhost:8081', 'آدرس محلی باید http شود');
+  assertEq(normalizeBaseUrl('192.168.1.20:8000'), 'http://192.168.1.20:8000', 'آی‌پی محلی باید http شود');
+  assertEq(normalizeBaseUrl('/backend/'), '/backend', 'مسیر نسبی تمیز نشد');
+  assert(isValidBaseUrl('https://api.example.com'), 'آدرس معتبر رد شد');
+  assert(!isValidBaseUrl('ftp://api.example.com'), 'پروتکل نامعتبر پذیرفته شد');
+});
+
+await test('BASE_URL: خالی یعنی همان دامنه + پیشوند /api/v1 و مسیرهای درگاه', () => {
+  setBaseUrl('');
+  assertEq(getApiBaseUrl(), '/api/v1', 'پیشوند پیش‌فرض API اشتباه است');
+  assertEq(getGatewayBaseUrl(), '', 'ریشهٔ درگاه برای حالت نسبی باید خالی باشد');
+  assertEq(apiUrl('/auth/token/'), '/api/v1/auth/token/', 'آدرس REST ساخته‌شده اشتباه است');
+  assertEq(gatewayUrl('/healthz'), '/healthz', 'آدرس healthz باید در ریشه باشد');
+});
+
+await test('BASE_URL: فقط دامنه داده شود، پیشوند API خودکار اضافه می‌شود', () => {
+  setBaseUrl('https://api.example.com');
+  assertEq(getApiBaseUrl(), 'https://api.example.com/api/v1', 'پیشوند خودکار اضافه نشد');
+  assertEq(getGatewayBaseUrl(), 'https://api.example.com', 'ریشهٔ درگاه اشتباه است');
+  assertEq(apiUrl('/auth/token/'), 'https://api.example.com/api/v1/auth/token/', 'آدرس REST اشتباه است');
+  assertEq(gatewayUrl('/healthz'), 'https://api.example.com/healthz', 'healthz باید در ریشهٔ درگاه باشد');
+});
+
+await test('BASE_URL: دامنه + مسیر سفارشی دست‌نخورده می‌ماند', () => {
+  setBaseUrl('https://example.com/backend');
+  assertEq(getApiBaseUrl(), 'https://example.com/backend', 'مسیر سفارشی تغییر کرد');
+  assertEq(getGatewayBaseUrl(), 'https://example.com/backend', 'ریشهٔ درگاه اشتباه است');
+});
+
+await test('BASE_URL: مسیر ریشهٔ درگاه برای وب‌سوکت و healthz از پرانتز /api/v1 حذف می‌شود', () => {
+  setBaseUrl('https://example.com/backend/api/v1');
+  assertEq(getApiBaseUrl(), 'https://example.com/backend/api/v1', 'آدرس API اشتباه است');
+  assertEq(getGatewayBaseUrl(), 'https://example.com/backend', 'بخش /api/v1 از ریشهٔ درگاه حذف نشد');
+  assert(/^wss:\/\/example\.com\/backend$/.test(getWsBaseUrl()), `آدرس وب‌سوکت اشتباه است: ${getWsBaseUrl()}`);
+});
+
+await test('BASE_URL: آدرس تصاویر و پیوست‌های نسبی با BASE_URL مطلق می‌شوند', () => {
+  setBaseUrl('https://api.example.com');
+  assertEq(resolveMediaUrl('/media/avatars/1.png'), 'https://api.example.com/media/avatars/1.png', 'مسیر media مطلق نشد');
+  assertEq(resolveMediaUrl('media/a.png'), 'https://api.example.com/media/a.png', 'مسیر بدون اسلش مطلق نشد');
+  assertEq(resolveMediaUrl('data:image/png;base64,AAA'), 'data:image/png;base64,AAA', 'data URL نباید تغییر کند');
+  assertEq(resolveMediaUrl('https://cdn.example.com/a.png'), 'https://cdn.example.com/a.png', 'آدرس کامل نباید تغییر کند');
+  setBaseUrl('');
+  assertEq(resolveMediaUrl('/media/a.png'), '/media/a.png', 'در حالت نسبی نباید پیشوند اضافه شود');
+});
+
+await test('BASE_URL: پیکربندی زمان اجرا (runtime-config.js) بدون بیلد مجدد اعمال می‌شود', () => {
+  globalThis.__PARTEMAN_CONFIG__ = { baseUrl: 'https://runtime.example.com' };
+  setBaseUrl('');
+  assertEq(getConfiguredBaseUrl(), 'https://runtime.example.com', 'مقدار runtime-config خوانده نشد');
+  assertEq(getApiBaseUrl(), 'https://runtime.example.com/api/v1', 'BASE_URL از runtime-config اعمال نشد');
+  assertEq(describeBaseUrl().source, 'runtime-config', 'منبع پیکربندی باید runtime-config باشد');
+  setBaseUrl('https://manual.example.com');
+  assertEq(getApiBaseUrl(), 'https://manual.example.com/api/v1', 'تنظیم کاربر باید بر runtime-config اولویت داشته باشد');
+  delete globalThis.__PARTEMAN_CONFIG__;
+  resetBaseUrl();
+});
+
+await test('BASE_URL: مقدار زمان اجرا ذخیره، گزارش و در آخر به پیش‌فرض بازگردانده می‌شود', () => {
+  setBaseUrl('http://localhost:8081');
+  assertEq(getBaseUrl(), 'http://localhost:8081', 'مقدار ذخیره نشد');
+  const cfg = describeBaseUrl();
+  assertEq(cfg.apiBaseUrl, 'http://localhost:8081/api/v1', 'گزارش پیکربندی اشتباه است');
+  assertEq(cfg.source, 'runtime', 'منبع پیکربندی باید runtime باشد');
+  resetBaseUrl();
+  assertEq(getApiBaseUrl(), '/api/v1', 'بازگشت به پیش‌فرض انجام نشد');
+});
 
 // ---------------------------------------------------------------------------
 // 1. Contract & structure integrity

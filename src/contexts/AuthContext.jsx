@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { exec, get, send, operationMap, findOperationId, setTransportMode, getTransportMode, getAccessToken, getStoredTokens, setTokenStore, clearTokens, getApiBaseUrl, setApiBaseUrl, getSavedContext, setSavedContext, onTokensChange } from '../api/client.js';
+import { exec, get, send, operationMap, findOperationId, setTransportMode, getTransportMode, getAccessToken, getStoredTokens, setTokenStore, clearTokens, getApiBaseUrl, setApiBaseUrl, getSavedContext, setSavedContext, onTokensChange, getBaseUrl, isValidBaseUrl, describeBaseUrl } from '../api/client.js';
 import { decodeJwt, isValidIranMobile } from '../utils/format.js';
 import { clearAllCache, invalidateCache } from '../api/cacheManager.js';
 import { useToast } from '../design-system/toast.jsx';
@@ -74,7 +74,7 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [booting, setBooting] = useState(true);
   const [sessionReady, setSessionReady] = useState(false);
-  const [connection, setConnection] = useState({ reachable: null, checking: false, apiBaseUrl: getApiBaseUrl(), message: '' });
+  const [connection, setConnection] = useState({ reachable: null, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: '' });
   const hydratingRef = useRef(null);
 
   const isMock = mode === 'mock';
@@ -84,7 +84,7 @@ export function AuthProvider({ children }) {
     setTransportMode(nextMode === 'mock' ? 'mock' : 'live');
     setModeState(nextMode);
     sessionStore.set('parteman.lastMode', nextMode);
-    setConnection((c) => ({ ...c, apiBaseUrl: getApiBaseUrl(), reason }));
+    setConnection((c) => ({ ...c, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), config: describeBaseUrl(), reason }));
   }, []);
 
   const hydrateSession = useCallback(async () => {
@@ -186,7 +186,7 @@ export function AuthProvider({ children }) {
         await exec(healthId, { timeout: 1700 });
         if (cancelled) return;
         applyMode('live', 'live-healthy');
-        setConnection({ reachable: true, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است' });
+        setConnection({ reachable: true, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است' });
         sessionStore.del('parteman.sessionKind');
         if (getAccessToken() && sessionStore.get('parteman.userLoggedOut') !== '1') {
           try { await hydrateSession(); } catch (e) {
@@ -199,7 +199,7 @@ export function AuthProvider({ children }) {
         // Backend unreachable in auto mode -> temporary replaceable mock adapter as allowed by specification.
         localStore.del(PREF_KEY);
         setModePreferenceState('auto');
-        setConnection({ reachable: false, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط با برنامه برقرار نشد' });
+        setConnection({ reachable: false, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط با برنامه برقرار نشد' });
         try {
           await startDemoSession('manager', { navigate: false, reason: 'backend-unreachable' });
         } catch {
@@ -293,9 +293,18 @@ export function AuthProvider({ children }) {
     clearTokens(); clearAllCache();
     applyMode('live', 'manual-live');
     setUser(null); setContexts([]); setActiveContextState(null); setIsAuthenticated(false);
-    setConnection((c) => ({ ...c, apiBaseUrl: getApiBaseUrl(), reachable: null }));
+    setConnection((c) => ({ ...c, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), reachable: null }));
     navigate('/login', { replace: true });
   }, [applyMode, navigate]);
+
+  // تغییر BASE_URL در زمان اجرا: اعتبارسنجی، ذخیره و شروع مجدد نشست با سرور جدید.
+  const applyBaseUrl = useCallback(async (url) => {
+    if (!isValidBaseUrl(url)) {
+      throw new Error('آدرس سرور معتبر نیست. نمونهٔ درست: https://api.example.com یا /api/v1');
+    }
+    await switchToLive(url === undefined ? getBaseUrl() : url);
+    return describeBaseUrl();
+  }, [switchToLive]);
 
   const activateMock = useCallback(async (withDemoUser = true) => {
     localStore.set(PREF_KEY, 'mock');
@@ -324,10 +333,10 @@ export function AuthProvider({ children }) {
     try {
       setTransportMode('live');
       await exec(findOperationId('GET', '/healthz'), { timeout: 4000 });
-      setConnection({ reachable: true, checking: false, apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است.' });
+      setConnection({ reachable: true, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است.' });
       return true;
     } catch (e) {
-      setConnection({ reachable: false, checking: false, apiBaseUrl: getApiBaseUrl(), message: e?.message || 'ارتباط برقرار نشد.' });
+      setConnection({ reachable: false, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: e?.message || 'ارتباط برقرار نشد.' });
       return false;
     } finally {
       setTransportMode(prev);
@@ -345,10 +354,11 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => ({
     mode, isMock, modePreference, setModePreferenceState, booting, user, setUser, contexts, activeContext, effectiveRole,
     isAuthenticated, sessionReady, connection, isLoadingSession: booting,
-    loginWithPassword, completeSession, logout, switchContext, switchToLive, activateMock, startDemoSession, loginAsDemoRole,
+    loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole,
     checkConnectionNow, hydrateSession, refreshContextFromAccounts,
+    baseUrl: connection.baseUrl, apiBaseUrl: connection.apiBaseUrl, baseUrlConfig: describeBaseUrl(),
   }), [mode, isMock, modePreference, booting, user, contexts, activeContext, effectiveRole, isAuthenticated, sessionReady, connection,
-    loginWithPassword, completeSession, logout, switchContext, switchToLive, activateMock, startDemoSession, loginAsDemoRole, checkConnectionNow, hydrateSession, refreshContextFromAccounts]);
+    loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole, checkConnectionNow, hydrateSession, refreshContextFromAccounts]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

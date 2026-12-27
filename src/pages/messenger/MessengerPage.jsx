@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { useList, useQuery, useData } from '../../contexts/DataContext.jsx';
-import { exec, getTransportMode, getAccessToken, getWebSocketUrl, operationMap } from '../../api/client.js';
+import { exec, getTransportMode, getAccessToken, getWebSocketUrl, operationMap, resolveMediaUrl } from '../../api/client.js';
 import { PageHeader, SectionCard, Button, Badge, Avatar, DetailGrid, EmptyState } from '../../design-system/primitives.jsx';
 import { Modal, useConfirm } from '../../design-system/overlays.jsx';
 import { SegmentedControl } from '../../design-system/data.jsx';
@@ -284,7 +284,8 @@ export default function MessengerPage() {
                   const senderId = m.sender?.id || m.user_id || m.sender_id;
                   const isMine = Boolean(myId && senderId === myId);
                   const checked = selectedMsgIds.includes(m.id);
-                  const isDataImg = typeof m.attachment === 'string' && m.attachment.startsWith('data:image');
+                  const attachmentSrc = typeof m.attachment === 'string' ? resolveMediaUrl(m.attachment) : '';
+                  const isImg = Boolean(attachmentSrc) && (/^data:image\//i.test(attachmentSrc) || /^blob:/i.test(attachmentSrc) || /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(attachmentSrc) || attachmentSrc.includes('/media/'));
                   return (
                     <div key={m.id} className={`msg-row ${isMine ? 'me' : 'other'}`} onClick={() => selectMode && toggleSelectMsg(m.id)} style={{ cursor: selectMode ? 'pointer' : 'default' }}>
                       {selectMode && (
@@ -294,9 +295,9 @@ export default function MessengerPage() {
                       <div className="msg-bubble">
                         {!isMine && <div className="msg-sender-name">{[m.sender?.first_name, m.sender?.last_name].filter(Boolean).join(' ') || 'همسایه'}</div>}
                         {m.attachment && (
-                          isDataImg
-                            ? <img src={m.attachment} alt="تصویر ارسال‌شده" className="msg-attachment-img" />
-                            : <div className="small mb-4" style={{ opacity: 0.9 }}>📎 {m.attachment_name || 'فایل پیوست'}</div>
+                          isImg
+                            ? <img src={attachmentSrc} alt="تصویر ارسال‌شده" className="msg-attachment-img" />
+                            : <a href={attachmentSrc || undefined} target="_blank" rel="noreferrer" className="small mb-4" style={{ opacity: 0.9, textDecoration: 'none' }}>📎 {m.attachment_name || 'فایل پیوست'}</a>
                         )}
                         {m.content && <div>{m.content}</div>}
                         <div className="msg-meta">
