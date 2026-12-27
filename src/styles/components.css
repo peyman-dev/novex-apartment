@@ -567,3 +567,29 @@
   .setdlg.pane-content .setdlg-close-mobile { display: inline-flex; }
   .setdlg-body { padding: 16px 16px 24px; }
 }
+
+/* ---------------- نشانگر حالت نمایشی (داده‌های نمونه) ---------------- */
+.demo-banner {
+  margin: 0 0 16px;
+  border: 1px solid #f3d9a6;
+  background: linear-gradient(180deg, #fffaf0, #fff5e3);
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.demo-banner-main { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.demo-banner-icon {
+  width: 34px; height: 34px; border-radius: 12px;
+  display: grid; place-items: center;
+  background: #fdefd4; color: #b4750c; flex: 0 0 auto;
+}
+.demo-banner-copy { flex: 1 1 300px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.demo-banner-copy strong { font-size: 13px; font-weight: 800; color: #8f5c09; }
+.demo-banner-copy .small { color: #a97a2c; line-height: 1.7; }
+.demo-banner-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.demo-banner-details {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  color: #8f5c09; border-top: 1px dashed #f0d9ae; padding-top: 8px;
+}

@@ -445,6 +445,30 @@ export function upload(operationId, formData, pathParams = {}, options = {}) {
   return exec(operationId, { ...options, body: formData, multipart: true, pathParams, query: options.query || {} });
 }
 
+/**
+ * بررسی در دسترس بودن بک‌اند بدون وابستگی به قرارداد.
+ * هر پاسخی (حتی 404 یا 401) یعنی سرور در دسترس است؛ فقط خطای شبکه/تایم‌اوت یعنی «در دسترس نیست».
+ */
+export async function probeBackend({ timeoutMs = 2500, path = '/healthz' } = {}) {
+  const url = gatewayUrl(path);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('timeout')), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: '*/*' },
+      signal: controller.signal,
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    return { ok: res.status < 500, status: res.status, url };
+  } catch (err) {
+    return { ok: false, status: 0, url, error: err };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function getWebSocketUrl(pathWithRoom, extraQuery = {}) {
   // BASE_URL وب‌سوکت از پیکربندی مرکزی می‌آید (VITE_WS_BASE_URL یا مشتق از BASE_URL).
   const base = getWsBaseUrl().replace(/\/+$/, '');

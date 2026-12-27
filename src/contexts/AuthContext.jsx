@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { exec, get, send, operationMap, findOperationId, setTransportMode, getTransportMode, getAccessToken, getStoredTokens, setTokenStore, clearTokens, getApiBaseUrl, setApiBaseUrl, getSavedContext, setSavedContext, onTokensChange, getBaseUrl, isValidBaseUrl, describeBaseUrl } from '../api/client.js';
+import { exec, get, send, operationMap, setTransportMode, getTransportMode, getAccessToken, getStoredTokens, setTokenStore, clearTokens, getApiBaseUrl, setApiBaseUrl, getSavedContext, setSavedContext, onTokensChange, getBaseUrl, isValidBaseUrl, describeBaseUrl, probeBackend } from '../api/client.js';
 import { decodeJwt, isValidIranMobile } from '../utils/format.js';
 import { clearAllCache, invalidateCache } from '../api/cacheManager.js';
 import { useToast } from '../design-system/toast.jsx';
@@ -24,8 +24,8 @@ function initialSetup() {
   let pref = localStore.get(PREF_KEY) || import.meta.env?.VITE_API_MODE || 'auto';
   if (params.get('demo') === '1') pref = 'mock';
   if (params.get('mode') === 'live') pref = 'live';
-  const lastMode = sessionStore.get('parteman.lastMode');
-  const initialMode = pref === 'mock' ? 'mock' : pref === 'live' ? 'live' : lastMode === 'mock' && sessionStore.get('parteman.userLoggedOut') !== '1' ? 'mock' : 'checking';
+  // حالت نمایشی هرگز «چسبناک» نمی‌شود: در حالت auto هر بار بارگذاری، سرور واقعی دوباره بررسی می‌شود.
+  const initialMode = pref === 'mock' ? 'mock' : pref === 'live' ? 'live' : 'checking';
   if (initialMode === 'mock') setTransportMode('mock');
   else setTransportMode('live');
   return { pref, initialMode };
@@ -172,22 +172,26 @@ export function AuthProvider({ children }) {
           return;
         }
 
-        // 'auto': skip re-probing if this browser tab is actively in a mock session and server was already unavailable.
-        if (sessionStore.get('parteman.sessionKind') === 'mock' && sessionStore.get('parteman.userLoggedOut') !== '1') {
-          applyMode('mock', 'auto-demo-active');
-          try { await hydrateSession(); } catch { await startDemoSession('manager', { navigate: false }); }
-          if (!cancelled) setBooting(false);
-          return;
-        }
-
+        // 'auto': سرور واقعی همیشه بررسی می‌شود؛ حالت نمایشی فقط وقتی سرور در دسترس نباشد.
+        const wasDemo = sessionStore.get('parteman.sessionKind') === 'mock';
         applyMode('live', 'probing-live');
         setConnection((c) => ({ ...c, checking: true }));
-        const healthId = findOperationId('GET', '/healthz');
-        await exec(healthId, { timeout: 1700 });
+        const probe = await probeBackend({ timeoutMs: 2500 });
         if (cancelled) return;
+        if (!probe.ok) throw new Error('backend-unreachable');
         applyMode('live', 'live-healthy');
         setConnection({ reachable: true, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است' });
         sessionStore.del('parteman.sessionKind');
+        sessionStore.del('parteman.demoReason');
+        if (wasDemo) {
+          // نشست نمایشی با سرور واقعی معتبر نیست: خروج و ورود دوباره با حساب واقعی.
+          clearTokens(); clearAllCache();
+          setIsAuthenticated(false); setUser(null); setContexts([]); setActiveContextState(null);
+          setSessionReady(false);
+          sessionStore.set('parteman.userLoggedOut', '1');
+          if (!cancelled) setBooting(false);
+          return;
+        }
         if (getAccessToken() && sessionStore.get('parteman.userLoggedOut') !== '1') {
           try { await hydrateSession(); } catch (e) {
             if (e?.status === 401) { clearTokens(); setIsAuthenticated(false); }
@@ -199,7 +203,8 @@ export function AuthProvider({ children }) {
         // Backend unreachable in auto mode -> temporary replaceable mock adapter as allowed by specification.
         localStore.del(PREF_KEY);
         setModePreferenceState('auto');
-        setConnection({ reachable: false, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط با برنامه برقرار نشد' });
+        setConnection({ reachable: false, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط با سرور برقرار نشد' });
+        sessionStore.set('parteman.demoReason', 'backend-unreachable');
         try {
           await startDemoSession('manager', { navigate: false, reason: 'backend-unreachable' });
         } catch {
@@ -329,19 +334,31 @@ export function AuthProvider({ children }) {
 
   const checkConnectionNow = useCallback(async () => {
     setConnection((c) => ({ ...c, checking: true }));
-    const prev = getTransportMode();
     try {
-      setTransportMode('live');
-      await exec(findOperationId('GET', '/healthz'), { timeout: 4000 });
-      setConnection({ reachable: true, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: 'ارتباط برقرار است.' });
-      return true;
+      const probe = await probeBackend({ timeoutMs: 4000 });
+      setConnection({
+        reachable: probe.ok,
+        checking: false,
+        baseUrl: getBaseUrl(),
+        apiBaseUrl: getApiBaseUrl(),
+        message: probe.ok ? 'ارتباط با سرور برقرار است.' : 'ارتباط با سرور برقرار نشد.',
+      });
+      return probe.ok;
     } catch (e) {
       setConnection({ reachable: false, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: e?.message || 'ارتباط برقرار نشد.' });
       return false;
-    } finally {
-      setTransportMode(prev);
     }
   }, []);
+
+  // خروج از حالت نمایشی: فقط اگر سرور واقعی پاسخ دهد، به حالت زنده می‌رود.
+  const tryActivateLive = useCallback(async () => {
+    const ok = await checkConnectionNow();
+    if (ok) {
+      await switchToLive(getBaseUrl());
+      return true;
+    }
+    return false;
+  }, [checkConnectionNow, switchToLive]);
 
   const refreshContextFromAccounts = useCallback(async () => {
     try {
@@ -355,10 +372,11 @@ export function AuthProvider({ children }) {
     mode, isMock, modePreference, setModePreferenceState, booting, user, setUser, contexts, activeContext, effectiveRole,
     isAuthenticated, sessionReady, connection, isLoadingSession: booting,
     loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole,
-    checkConnectionNow, hydrateSession, refreshContextFromAccounts,
+    checkConnectionNow, tryActivateLive, hydrateSession, refreshContextFromAccounts,
+    demoReason: sessionStore.get('parteman.demoReason') || '',
     baseUrl: connection.baseUrl, apiBaseUrl: connection.apiBaseUrl, baseUrlConfig: describeBaseUrl(),
   }), [mode, isMock, modePreference, booting, user, contexts, activeContext, effectiveRole, isAuthenticated, sessionReady, connection,
-    loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole, checkConnectionNow, hydrateSession, refreshContextFromAccounts]);
+    loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole, checkConnectionNow, tryActivateLive, hydrateSession, refreshContextFromAccounts]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

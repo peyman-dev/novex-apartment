@@ -12,7 +12,7 @@ import CaptchaWidget from './CaptchaWidget.jsx';
 import ServerBaseUrlField from '../../components/ServerBaseUrlField.jsx';
 
 export default function LoginPage() {
-  const { loginWithPassword, completeSession, isAuthenticated } = useAuth();
+  const { loginWithPassword, completeSession, isAuthenticated, isMock, switchToLive, checkConnectionNow, baseUrl } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -37,6 +37,7 @@ export default function LoginPage() {
   const [otpLoginMode, setOtpLoginMode] = useState('login'); // login | register
   const [otpKind, setOtpKind] = useState('session'); // session | generic (for forgot)
   const [serverOpen, setServerOpen] = useState(false);
+  const [liveBusy, setLiveBusy] = useState(false);
 
   const clearMsgs = () => { setFieldErrors({}); setBanner(null); };
 
@@ -198,6 +199,34 @@ export default function LoginPage() {
             <Settings2 size={15} /> آدرس سرور <ChevronDown size={14} style={{ transform: serverOpen ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
           </button>
         </div>
+
+        {/* اعلام صریح حالت نمایشی: داده‌های نمونه هرگز با داده‌های واقعی اشتباه نشوند */}
+        {isMock && (
+          <Alert
+            tone="warning"
+            className="mb-16"
+            title="حالت نمایشی — داده‌های نمونه"
+            action={(
+              <Button
+                size="xs"
+                variant="primary"
+                loading={liveBusy}
+                onClick={async () => {
+                  setLiveBusy(true);
+                  try {
+                    const ok = await checkConnectionNow();
+                    if (!ok) { setServerOpen(true); setBanner('سرور در دسترس نیست. آدرس BASE_URL را بررسی کنید.'); return; }
+                    await switchToLive(baseUrl || '');
+                  } finally { setLiveBusy(false); }
+                }}
+              >
+                اتصال به سرور
+              </Button>
+            )}
+          >
+            شما با داده‌های نمونه وارد می‌شوید. برای داده‌های واقعی، سرور را متصل کنید.
+          </Alert>
+        )}
 
         {/* پیکربندی BASE_URL — از همین صفحه، پیش از ورود یا ثبت‌نام */}
         {serverOpen && (

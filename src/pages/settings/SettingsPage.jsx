@@ -8,7 +8,12 @@ export default function SettingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(true);
-  const initialTab = location.pathname.startsWith('/profile') ? 'account' : null;
+  // پشتیبانی از میان‌بر مسیر: /settings?tab=connection (مثلاً از بنر حالت نمایشی)
+  const requestedTab = new URLSearchParams(location.search).get('tab');
+  const VALID_TABS = ['account', 'security', 'display', 'notifications', 'connection', 'language', 'about'];
+  const initialTab = VALID_TABS.includes(requestedTab)
+    ? requestedTab
+    : (location.pathname.startsWith('/profile') ? 'account' : null);
 
   const handleClose = () => {
     setOpen(false);

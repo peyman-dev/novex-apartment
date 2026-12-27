@@ -13,6 +13,7 @@ import { useToast } from '../design-system/toast.jsx';
 import { formatNumber, toPersianDigits, itemTitle } from '../utils/format.js';
 import { roleLabel } from '../utils/labels.js';
 import { useDebounced } from '../hooks/useDebounced.js';
+import DemoModeBanner from '../components/DemoModeBanner.jsx';
 
 const ALL_ROLES = ['manager', 'owner', 'resident', 'super_admin'];
 const MGR = ['manager', 'super_admin'];
@@ -388,6 +389,10 @@ export default function MainLayout() {
             ]} />
           </div>
         </header>
+
+        <div className="content-wrap" style={{ paddingBottom: 0 }}>
+          <DemoModeBanner />
+        </div>
 
         <main className="content-wrap page-transition" key={location.pathname}>
           <Suspense fallback={<div className="stack"><div className="skeleton" style={{ height: 110, borderRadius: 24 }} /><div className="skeleton" style={{ height: 320, borderRadius: 24 }} /></div>}>
