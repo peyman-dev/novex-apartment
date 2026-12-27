@@ -90,12 +90,16 @@ function safeLocalStorage() {
 
 const ls = safeLocalStorage();
 
-/** پیشوند API — از VITE_API_PREFIX (پیش‌فرض /api/v1). */
+/**
+ * پیشوند API — از VITE_API_PREFIX (پیش‌فرض /api/v1).
+ * اگر سرویس‌های بک‌اند شما بدون پیشوند (در ریشه) هستند: VITE_API_PREFIX=/
+ */
 export function getApiPrefix() {
-  const raw = String(ENV.VITE_API_PREFIX || DEFAULT_API_PREFIX).trim();
+  const raw = String(ENV.VITE_API_PREFIX ?? DEFAULT_API_PREFIX).trim();
   if (!raw) return DEFAULT_API_PREFIX;
+  if (raw === '/' || raw === '.' || raw.toLowerCase() === 'none') return '';
   const withSlash = raw.startsWith('/') ? raw : `/${raw}`;
-  return withSlash.replace(/\/+$/, '') || DEFAULT_API_PREFIX;
+  return withSlash.replace(/\/+$/, '');
 }
 
 function isLocalHost(value = '') {

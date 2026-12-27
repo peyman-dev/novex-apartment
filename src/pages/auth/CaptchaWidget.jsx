@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { Input, FormField } from '../../design-system/form.jsx';
 import { Button, IconButton, Badge } from '../../design-system/primitives.jsx';
-import { exec, resolveMediaUrl } from '../../api/client.js';
+import { exec, operationMap, apiUrl } from '../../api/client.js';
+import { parseCaptchaResponse } from '../../api/captcha.js';
 import { toEnglishDigits, toPersianDigits } from '../../utils/format.js';
 
 export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
@@ -18,13 +19,21 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
   const loadCaptcha = useCallback(async () => {
     setLoading(true); setError(''); setVerified(false); setAnswer('');
     cbRef.current?.(false, null);
+    const endpoint = apiUrl(operationMap.getauth_captcha.path);
     try {
       const res = await exec('getauth_captcha');
-      const data = res.data || res.raw || {};
-      const inner = data.captcha_data || {};
-      setCaptcha({ token: data.token || inner.token, question: inner.question, image: resolveMediaUrl(data.image_url || inner.image_url) });
+      const parsed = parseCaptchaResponse(res);
+      if (!parsed.token && !parsed.image && !parsed.question) {
+        // پاسخ رسید ولی هیچ فیلد شناخته‌شده‌ای نداشت — برای عیب‌یابی شکل خام را نشان می‌دهیم.
+        setCaptcha(null);
+        setError(`پاسخ کد امنیتی قابل خواندن نبود. (${endpoint})`);
+        console.warn('[captcha] پاسخ ناشناخته:', res?.raw ?? res);
+        return;
+      }
+      setCaptcha(parsed);
     } catch (err) {
-      setError(err?.message || 'دریافت کد امنیتی انجام نشد.');
+      const status = err?.status ? ` → ${err.status}` : '';
+      setError(`${err?.message || 'دریافت کد امنیتی انجام نشد.'} (${endpoint}${status})`);
     } finally {
       setLoading(false);
     }
@@ -36,7 +45,9 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
     if (!answer.trim()) { setError('لطفاً پاسخ کد امنیتی را وارد کنید.'); return; }
     setBusy(true); setError('');
     try {
-      await exec('postauth_captcha_validation', { body: { token: captcha.token, answer: toEnglishDigits(answer), purpose } });
+      // purpose باید همان مقداری باشد که با خود کپچا صادر شده (پیش‌فرض general در بک‌اند).
+      const purposeForValidation = captcha.purpose || purpose;
+      await exec('postauth_captcha_validation', { body: { token: captcha.token, answer: toEnglishDigits(answer), purpose: purposeForValidation } });
       setVerified(true);
       onVerifiedChange?.(true, captcha.token);
     } catch (err) {
@@ -48,11 +59,21 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
     }
   };
 
+  const hint = verified
+    ? undefined
+    : captcha?.image
+      ? 'کد داخل تصویر را وارد کنید و دکمهٔ تأیید را بزنید.'
+      : 'حاصل جمع اعداد را وارد کنید و دکمهٔ تأیید را بزنید.';
+
   return (
-    <FormField label="کد امنیتی (کپچا)" error={error} hint={verified ? undefined : 'حاصل جمع اعداد را وارد کنید و دکمه تأیید را بزنید.'}>
+    <FormField label="کد امنیتی (کپچا)" error={error} hint={hint}>
       <div className="captcha-card">
         <div className="captcha-question">
-          {loading ? '...' : verified ? <ShieldCheck size={26} color="#14a986" /> : captcha?.image ? <img src={captcha.image} alt="کد امنیتی" /> : (captcha?.question || '—')}
+          {loading ? '...' : verified
+            ? <ShieldCheck size={26} color="#14a986" />
+            : captcha?.image
+              ? <img src={captcha.image} alt="کد امنیتی" onError={() => { setCaptcha((c) => (c ? { ...c, image: '' } : c)); setError('تصویر کد امنیتی بارگذاری نشد. دکمهٔ کد جدید را بزنید.'); }} />
+              : (captcha?.question || '—')}
         </div>
         <div className="row gap-8 flex-1">
           <Input value={answer} onChange={(e) => { setAnswer(toPersianDigits(toEnglishDigits(e.target.value).replace(/[^\d]/g, ''))); setVerified(false); }} placeholder="پاسخ" ltr inputMode="numeric" disabled={verified} className="flex-1" style={{ marginBottom: 0 }} />

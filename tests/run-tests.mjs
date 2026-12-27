@@ -38,6 +38,7 @@ const {
   formatMoney, toJalali, fromJalali, toArray, paginationInfo, todayIso, addDaysIso,
 } = await import('../src/utils/format.js');
 const { ApiError } = await import('../src/api/errors.js');
+const { parseCaptchaResponse } = await import('../src/api/captcha.js');
 const { resetMockDatabase, setMockLatency } = await import('../src/api/mockServer.js');
 
 setMockLatency(0);
@@ -207,6 +208,32 @@ await test('BASE_URL: مقدار زمان اجرا ذخیره، گزارش و د
   assertEq(cfg.source, 'runtime', 'منبع پیکربندی باید runtime باشد');
   resetBaseUrl();
   assertEq(getApiBaseUrl(), '/api/v1', 'بازگشت به پیش‌فرض انجام نشد');
+});
+
+await test('کپچا: همهٔ شکل‌های پاسخ بک‌اند به تصویر/سؤال یکسان تبدیل می‌شوند', () => {
+  const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
+
+  // شکل واقعی بک‌اند: فیلدها در ریشه به همراه success
+  const flat = parseCaptchaResponse({
+    raw: { success: true, token: 'tok-1', image_url: dataUrl, captcha_data: { token: 'tok-1', question: 'کد داخل تصویر' } },
+    data: { success: true, token: 'tok-1', image_url: dataUrl, captcha_data: { token: 'tok-1', question: 'کد داخل تصویر' } },
+  });
+  assertEq(flat.token, 'tok-1', 'توکن کپچا خوانده نشد');
+  assertEq(flat.image, dataUrl, 'تصویر data URL باید دست‌نخورده بماند');
+  assertEq(flat.question, 'کد داخل تصویر', 'متن سؤال خوانده نشد');
+
+  // شکل پاکت‌دار: data در یک سطح پایین‌تر
+  const enveloped = parseCaptchaResponse({ data: null, raw: { success: true, data: { token: 'tok-2', image_url: '/media/captcha/2.png' } } });
+  assertEq(enveloped.token, 'tok-2', 'توکن در پاسخ پاکت‌دار خوانده نشد');
+  assertEq(enveloped.image, '/media/captcha/2.png', 'مسیر نسبی تصویر باید حفظ شود');
+
+  // شکل ساده/تستی: فقط سؤال
+  const simple = parseCaptchaResponse({ data: { token: 'tok-3', question: '۳ + ۵ = ؟' } });
+  assertEq(simple.question, '۳ + ۵ = ؟', 'سؤال متنی خوانده نشد');
+
+  // پاسخ خالی نباید خطا بدهد
+  const empty = parseCaptchaResponse({ data: null, raw: null });
+  assertEq(empty, { token: '', image: '', question: '' }, 'پاسخ خالی باید به مقدارهای خالی تبدیل شود');
 });
 
 // ---------------------------------------------------------------------------
