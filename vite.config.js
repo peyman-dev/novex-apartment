@@ -39,7 +39,16 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   const apiPrefix = (env.VITE_API_PREFIX || '/api/v1').replace(/\/+$/, '') || '/api/v1';
-  const fixedTarget = (env.VITE_BACKEND_PROXY_TARGET || env.VITE_API_PROXY_TARGET || env.BACKEND_ORIGIN || '').trim();
+  const baseUrlEnv = String(env.VITE_BASE_URL || env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+  // در توسعه، BASE_URL مطلق به‌جای درخواست مستقیمِ مرورگر (که CORS لازم دارد)
+  // از طریق پراکسی Vite سرو می‌شود. برای درخواست مستقیم: VITE_DEV_DIRECT=true
+  const wantsDirect = String(env.VITE_DEV_DIRECT || '') === 'true';
+  const absoluteBase = /^https?:\/\//i.test(baseUrlEnv) ? baseUrlEnv : '';
+  const devProxyRemote = absoluteBase && !wantsDirect ? absoluteBase : '';
+
+  const fixedTarget = (env.VITE_BACKEND_PROXY_TARGET || env.VITE_API_PROXY_TARGET || env.BACKEND_ORIGIN || '').trim()
+    || (devProxyRemote ? new URL(devProxyRemote).origin : '');
   const candidates = fixedTarget
     ? [fixedTarget]
     : String(env.VITE_PROXY_CANDIDATES || '').trim()
@@ -80,8 +89,8 @@ export default defineConfig(({ mode }) => {
       {
         name: 'parteman-backend-autodetect',
         configureServer(server) {
-          if (detected) {
-            server.config.logger.info(`[BASE_URL] پراکسی روی مقصد ثابت: ${activeTarget}`);
+          if (fixedTarget) {
+            server.config.logger.info(`[BASE_URL] پراکسی روی مقصد ثابت: ${activeTarget}${devProxyRemote ? ' (BASE_URL مطلق → از طریق پراکسی، بدون CORS)' : ''}`);
             return;
           }
           (async () => {

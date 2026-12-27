@@ -31,6 +31,7 @@ const {
   setTokenStore, clearTokens, getAccessToken, getStoredTokens, sanitizeBody, getWebSocketUrl,
   setBaseUrl, getBaseUrl, getGatewayBaseUrl, describeBaseUrl, resolveMediaUrl, apiUrl, gatewayUrl,
   normalizeBaseUrl, isValidBaseUrl, getWsBaseUrl, resetBaseUrl, getConfiguredBaseUrl,
+  computeEffectiveBaseUrl, isCrossOrigin,
 } = await import('../src/api/client.js');
 const {
   toPersianDigits, toEnglishDigits, normalizePhone, isValidIranMobile,
@@ -165,6 +166,37 @@ await test('BASE_URL: پیکربندی زمان اجرا (runtime-config.js) ب�
   assertEq(getApiBaseUrl(), 'https://manual.example.com/api/v1', 'تنظیم کاربر باید بر runtime-config اولویت داشته باشد');
   delete globalThis.__PARTEMAN_CONFIG__;
   resetBaseUrl();
+});
+
+await test('BASE_URL: در توسعه، آدرس مطلق از پراکسی عبور می‌کند (بدون CORS) و VITE_DEV_DIRECT آن را خاموش می‌کند', () => {
+  const env = 'http://192.168.201.141';
+  assertEq(
+    computeEffectiveBaseUrl({ env, isDev: true, devDirect: false }),
+    '',
+    'در توسعه باید نسبی شود تا از پراکسی عبور کند',
+  );
+  assertEq(
+    computeEffectiveBaseUrl({ env, isDev: true, devDirect: true }),
+    'http://192.168.201.141',
+    'با VITE_DEV_DIRECT=true باید مستقیم بماند',
+  );
+  assertEq(
+    computeEffectiveBaseUrl({ env, isDev: false }),
+    'http://192.168.201.141',
+    'در بیلد نهایی باید مقدار مطلق حفظ شود',
+  );
+  assertEq(
+    computeEffectiveBaseUrl({ stored: 'https://manual.example.com', env, isDev: true }),
+    'https://manual.example.com',
+    'تنظیم دستی کاربر باید بر قاعدهٔ پراکسی اولویت داشته باشد',
+  );
+});
+
+await test('BASE_URL: تشخیص هم‌مبدأ یا دوردست بودن آدرس سرویس‌ها (CORS)', () => {
+  globalThis.location = { origin: 'http://localhost:5173', host: 'localhost:5173', protocol: 'http:' };
+  assertEq(isCrossOrigin('/api/v1'), false, 'آدرس نسبی هم‌مبدأ است');
+  assertEq(isCrossOrigin('http://localhost:5173/api/v1'), false, 'همان مبدأ');
+  assertEq(isCrossOrigin('http://192.168.201.141/api/v1'), true, 'آی‌پی دیگر باید دوردست باشد');
 });
 
 await test('BASE_URL: مقدار زمان اجرا ذخیره، گزارش و در آخر به پیش‌فرض بازگردانده می‌شود', () => {

@@ -36,6 +36,31 @@ function readEnv() {
 
 const ENV = readEnv();
 
+/** آیا در حالت توسعه، درخواست‌های مطلق از پراکسی Vite عبور می‌کنند؟ */
+function devProxyEnabled() {
+  return Boolean(ENV.DEV) && String(ENV.VITE_DEV_DIRECT || '') !== 'true';
+}
+
+/**
+ * تعیین BASE_URL مؤثر — قاعدهٔ مشترک با vite.config.js:
+ * در توسعه، BASE_URL مطلق به‌جای درخواست مستقیم (که CORS لازم دارد) نسبی می‌شود
+ * تا از پراکسی همان سرور توسعه عبور کند. با VITE_DEV_DIRECT=true غیرفعال می‌شود.
+ */
+export function computeEffectiveBaseUrl({ stored = '', runtime = '', env = '', isDev = false, devDirect = false } = {}) {
+  if (stored) return normalizeBaseUrl(stored);
+  if (runtime) return normalizeBaseUrl(runtime);
+  const envBase = normalizeBaseUrl(env);
+  if (isDev && !devDirect && /^https?:\/\//i.test(envBase)) return '';
+  return envBase;
+}
+
+/** BASE_URL دوردستی که پراکسی توسعه به آن وصل است (فقط وقتی پراکسی فعال باشد). */
+function devProxyBase() {
+  if (!devProxyEnabled()) return '';
+  const envBase = getEnvBaseUrl();
+  return /^https?:\/\//i.test(envBase) ? envBase : '';
+}
+
 /**
  * پیکربندی زمان اجرا (بدون نیاز به بیلد مجدد):
  * فایل public/runtime-config.js می‌تواند window.__PARTEMAN_CONFIG__ را مقداردهی کند.
@@ -164,11 +189,35 @@ export function getEnvBaseUrl() {
  * خالی بودن یعنی همان مبدأ برنامه.
  */
 export function getBaseUrl() {
-  const stored = readStoredBaseUrl();
-  if (stored !== '' && stored !== null && stored !== undefined) return normalizeBaseUrl(stored);
-  const runtime = getRuntimeBaseUrl();
-  if (runtime) return runtime;
-  return getEnvBaseUrl();
+  return computeEffectiveBaseUrl({
+    stored: readStoredBaseUrl(),
+    runtime: getRuntimeBaseUrl(),
+    env: getEnvBaseUrl(),
+    isDev: Boolean(ENV.DEV),
+    devDirect: String(ENV.VITE_DEV_DIRECT || '') === 'true',
+  });
+}
+
+/** آیا درخواست‌ها در توسعه از طریق پراکسی Vite به سرور دوردست می‌روند؟ */
+export function isDevProxyActive() {
+  return !readStoredBaseUrl() && !getRuntimeBaseUrl() && Boolean(devProxyBase());
+}
+
+/** BASE_URL دوردستی که پراکسی توسعه به آن وصل است. */
+export function getDevProxyTarget() {
+  return devProxyBase();
+}
+
+/** آیا آدرس فعلی سرویس‌ها با مبدأ صفحه یکی نیست؟ (نیازمند CORS) */
+export function isCrossOrigin(base = getApiBaseUrl()) {
+  if (!/^https?:\/\//i.test(String(base || ''))) return false;
+  const loc = globalThis.location;
+  if (!loc?.origin) return true;
+  try {
+    return new URL(base).origin !== loc.origin;
+  } catch {
+    return false;
+  }
 }
 
 /** مقدار پیش‌فرض استقرار: runtime-config یا متغیر محیطی (بدون تنظیم کاربر). */
@@ -179,6 +228,7 @@ export function getConfiguredBaseUrl() {
 export function getBaseUrlSource() {
   const stored = readStoredBaseUrl();
   if (stored) return 'runtime';
+  if (isDevProxyActive()) return 'proxy-dev';
   if (getRuntimeBaseUrl()) return 'runtime-config';
   if (getEnvBaseUrl()) return 'env';
   return 'default';
@@ -297,5 +347,8 @@ export function describeBaseUrl(raw) {
     envBaseUrl: getEnvBaseUrl(),
     runtimeConfigBaseUrl: getRuntimeBaseUrl(),
     configuredBaseUrl: getConfiguredBaseUrl(),
+    devProxied: isDevProxyActive(),
+    devProxyTarget: getDevProxyTarget(),
+    crossOrigin: isCrossOrigin(parts.apiBase),
   };
 }

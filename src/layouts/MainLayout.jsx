@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Building2, Wallet, Users, Settings, Bell, Search, Menu, Plus,
   MessageCircle, ReceiptText, ChevronDown, ChevronLeft, LogOut,
-  Landmark, Wrench, Vote, Sparkles, Megaphone, Building, CreditCard, HandCoins,
+  Landmark, Wrench, Vote, Sparkles, Megaphone, Building, CreditCard, HandCoins, FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useQuery, useData } from '../contexts/DataContext.jsx';
@@ -308,7 +308,7 @@ function QuickActionsModal({ open, onClose }) {
 }
 
 export default function MainLayout() {
-  const { user, effectiveRole, logout } = useAuth();
+  const { user, effectiveRole, logout, isMock } = useAuth();
   const location = useLocation();
   const data = useData();
   const toast = useToast();
@@ -371,6 +371,16 @@ export default function MainLayout() {
           </div>
 
           <div className="topbar-end">
+            {isMock && (
+              <button
+                type="button"
+                className="demo-pill"
+                onClick={() => navigate('/settings?tab=connection')}
+                title="حالت نمایشی: دادهٔ نمونه — برای داده‌های واقعی سرور را وصل کنید"
+              >
+                <FlaskConical size={14} /> دادهٔ نمونه
+              </button>
+            )}
             <button type="button" className="topbar-search-trigger" onClick={() => setSearchOpen(true)} aria-label="جست‌وجو">
               <Search size={17} />
               <span>جست‌وجو در واحدها و قبض‌ها...</span>

@@ -93,8 +93,16 @@ export default function ServerBaseUrlField({ compact = false, onApplied }) {
       <div className="stack" style={{ gap: 4 }}>
         <span className="muted small">سرویس‌ها: <b className="ltr">{preview.apiBaseUrl}</b></span>
         <span className="muted small">وب‌سوکت: <b className="ltr">{preview.wsBaseUrl}</b></span>
-        {configuredBaseUrl && (
+        {preview.devProxied && (
+          <span className="muted small">
+            در حال استفاده از پراکسی توسعه به <b className="ltr">{preview.devProxyTarget}</b> (بدون نیاز به CORS)
+          </span>
+        )}
+        {configuredBaseUrl && !preview.devProxied && (
           <span className="muted small">مقدار پیش‌فرض استقرار: <b className="ltr">{configuredBaseUrl}</b></span>
+        )}
+        {preview.crossOrigin && (
+          <span className="muted small">هشدار: این آدرس با دامنهٔ برنامه یکی نیست و به CORS نیاز دارد.</span>
         )}
       </div>
 
