@@ -211,7 +211,7 @@ export default function LoginPage() {
         {tab === 'password' && (
           <form onSubmit={handlePasswordLogin} noValidate>
             <div className="stack">
-              <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="09121234567" />
+              <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="شماره همراه را وارد کنید" />
               <Input label="رمز عبور" icon={Lock} type="password" required ltr value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} placeholder="••••••••" autoComplete="current-password" />
               <div className="row between wrap">
                 <Switch label="نشست وب با کپچا" checked={useSessionCaptcha} onChange={setUseSessionCaptcha} />
@@ -241,7 +241,7 @@ export default function LoginPage() {
                   <button type="button" className={mobileSessionType === 'mobile' ? 'active flex-1' : 'flex-1'} onClick={() => setMobileSessionType('mobile')}>جلسه موبایل</button>
                   <button type="button" className={mobileSessionType === 'web' ? 'active flex-1' : 'flex-1'} onClick={() => setMobileSessionType('web')}>جلسه وب</button>
                 </div>
-                <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="0912..." />
+                <Input label="شماره همراه" icon={Smartphone} required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="شماره همراه را وارد کنید" />
                 {mobileSessionType === 'web' && <CaptchaWidget onVerifiedChange={(ok, token) => { setCaptchaOk(ok); setCaptchaToken(token); }} />}
                 <Button variant="primary" size="lg" fullWidth loading={busy} icon={PhoneCall} onClick={() => startOtpFlow()}>ارسال کد تأیید</Button>
               </div>
@@ -277,7 +277,7 @@ export default function LoginPage() {
                   <button type="button" className={regMethod === 'captcha' ? 'active flex-1' : 'flex-1'} onClick={() => setRegMethod('captcha')}>ثبت‌نام با کپچا</button>
                   <button type="button" className={regMethod === 'direct' ? 'active flex-1' : 'flex-1'} onClick={() => setRegMethod('direct')}>فرم اطلاعات فردی</button>
                 </div>
-                <Input label="شماره همراه" required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="09xxxxxxxxx" icon={Smartphone} />
+                <Input label="شماره همراه" required ltr inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={fieldErrors.phone_number} placeholder="شماره همراه را وارد کنید" icon={Smartphone} />
                 {regMethod === 'direct' && (
                   <>
                     <div className="grid-2 gap-10">

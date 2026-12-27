@@ -119,7 +119,7 @@ function DirectDebitsTab() {
         createFields={[
           { name: 'unit', type: 'entity', entity: 'units', label: 'واحد مالک مجوز', required: true },
           { name: 'amount', type: 'money', label: 'سقف مبلغ برداشت (ریال)', required: true },
-          { name: 'iban', label: 'شماره شبا حساب برداشت (IR...)', ltr: true, required: true },
+          { name: 'iban', label: 'شماره شبا حساب برداشت', ltr: true, required: true },
           { name: 'bank_name', label: 'نام بانک' },
           { name: 'account_holder', label: 'صاحب حساب' },
           { name: 'charge_type', type: 'select', label: 'نوع شارژ قابل برداشت', options: CHARGE_TYPE_OPTS },

@@ -8,6 +8,8 @@ import { useToast } from '../../design-system/toast.jsx';
 import { CrudSection } from '../../components/CrudSection.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
+import { roleLabel } from '../../utils/labels.js';
+import { personName } from '../../utils/format.js';
 
 export default function UsersPage() {
   const [tab, setTab] = useState('assign');
@@ -40,7 +42,7 @@ function RolesCrud() {
         { name: 'description', label: 'شرح دسترسی‌های نقش', type: 'textarea', rows: 2, full: true },
       ]}
       columns={[
-        { key: 'name', label: 'نام نقش', render: (r) => <Badge tone="purple">{r.name}</Badge> },
+        { key: 'name', label: 'نام نقش', render: (r) => <Badge tone="purple">{roleLabel(r.name)}</Badge> },
         { key: 'description', label: 'توضیحات', render: (r) => r.description || 'نقش استاندارد پلتفرم' },
       ]}
     />
@@ -64,9 +66,9 @@ function UserRoleAssignment() {
           {membersQ.items.map((m) => (
             <div className="card card-padded row between wrap" key={m.id}>
               <div className="row gap-10">
-                <Avatar name={m.name || `${m.first_name} ${m.last_name}`} />
+                <Avatar name={personName(m, 'کاربر')} />
                 <div>
-                  <div className="fw-800">{m.name || m.full_name}</div>
+                  <div className="fw-800">{personName(m, 'کاربر')}</div>
                   <div className="muted small ltr">{m.phone_number}</div>
                 </div>
               </div>
@@ -103,7 +105,7 @@ function UserRolesBox({ uid }) {
       <div>
         <h4 className="fw-700 fs-13 mb-8">نقش‌های فعلی کاربر</h4>
         <div className="row wrap gap-6">
-          {(rolesQ.data || []).map((r) => <Badge key={r.id} tone="mint">{r.name}</Badge>)}
+          {(rolesQ.data || []).map((r) => <Badge key={r.id} tone="mint">{roleLabel(r.name)}</Badge>)}
           {!(rolesQ.data || []).length && <span className="muted small">هنوز نقش اضافه‌ای به این کاربر تخصیص داده نشده است.</span>}
         </div>
       </div>

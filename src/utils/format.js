@@ -208,12 +208,24 @@ export function pick(obj, keys, fallback = undefined) {
   return fallback;
 }
 
+export function cleanDisplayText(value, fallback = '') {
+  if (value === null || value === undefined) return fallback;
+  const text = String(value).trim();
+  return /^(?:null|undefined)(?:\s+(?:null|undefined))*$/i.test(text) ? fallback : text;
+}
+
+export function personName(item, fallback = 'کاربر') {
+  if (!item || typeof item !== 'object') return cleanDisplayText(item, fallback);
+  const explicit = cleanDisplayText(item.full_name, '') || cleanDisplayText(item.name, '');
+  const parts = [item.first_name, item.last_name].map((part) => cleanDisplayText(part, '')).filter(Boolean);
+  return explicit || parts.join(' ') || cleanDisplayText(item.phone_number || item.phone, '') || fallback;
+}
+
 export function itemTitle(item, fallback = 'بدون عنوان') {
   if (!item) return fallback;
-  if (typeof item === 'string') return item;
-  return pick(item, ['title', 'name', 'full_name', 'resident_name', 'unit_title', 'option', 'label', 'code'], null)
-    || [item.first_name, item.last_name].filter(Boolean).join(' ')
-    || fallback;
+  if (typeof item === 'string') return cleanDisplayText(item, fallback);
+  const title = cleanDisplayText(pick(item, ['title', 'name', 'full_name', 'resident_name', 'unit_title', 'option', 'label', 'code'], null), '');
+  return title || personName(item, '') || fallback;
 }
 
 export function itemId(item) {
@@ -237,7 +249,7 @@ export function matchesQuery(item, query) {
 }
 
 export function initials(name = '') {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  const parts = cleanDisplayText(name, '').split(/\s+/).filter(Boolean);
   if (!parts.length) return 'پ';
   return (parts[0][0] || '') + (parts[1] ? parts[1][0] : '');
 }

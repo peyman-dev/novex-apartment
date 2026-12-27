@@ -11,7 +11,7 @@ import { SmartForm } from './SmartForm.jsx';
 import { useToast } from '../design-system/toast.jsx';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useData, useQuery } from '../contexts/DataContext.jsx';
-import { fileToDataUrl, toPersianDigits } from '../utils/format.js';
+import { fileToDataUrl, toPersianDigits, personName } from '../utils/format.js';
 import { getUiScale, setUiScale, resetUiScale } from '../utils/uiScale.js';
 import { PREFERENCE_ITEMS, roleLabel } from '../utils/labels.js';
 
@@ -88,7 +88,7 @@ export default function SettingsDialog({ open, onClose, initialTab = null }) {
 
 function SettingsList({ active, onPick }) {
   const { user } = useAuth();
-  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.phone_number || 'کاربر پارتمان';
+  const fullName = personName(user, 'کاربر پارتمان');
   return (
     <>
       <button type="button" className={`setdlg-user ${active === 'account' ? 'active' : ''}`} onClick={() => onPick('account')}>
@@ -160,14 +160,14 @@ function AccountTab() {
     <div className="stack">
       <div className="setdlg-avatar-row">
         <div className="setdlg-avatar-wrap">
-          <Avatar name={`${p.first_name || ''} ${p.last_name || ''}`} size="xl" src={avatarPreview || p.avatar} />
+          <Avatar name={personName(p, 'کاربر پارتمان')} size="xl" src={avatarPreview || p.avatar} />
           <button type="button" className="setdlg-avatar-btn" onClick={() => fileRef.current?.click()} title="تغییر عکس پروفایل" aria-label="تغییر عکس پروفایل">
             <Camera size={15} />
           </button>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPickAvatar} disabled={avatarBusy} />
         </div>
         <div className="setdlg-avatar-copy">
-          <strong>{[p.first_name, p.last_name].filter(Boolean).join(' ') || 'کاربر پارتمان'}</strong>
+          <strong>{personName(p, 'کاربر پارتمان')}</strong>
           <span className="ltr">{p.phone_number || '—'}</span>
           {avatarBusy && <Badge tone="amber">در حال آپلود تصویر...</Badge>}
         </div>
@@ -422,7 +422,6 @@ function ConnectionTab() {
 
 /* ---------------- تب زبان ---------------- */
 function LanguageTab() {
-  const toast = useToast();
   return (
     <div className="stack">
       <div className="setdlg-block">
@@ -435,18 +434,6 @@ function LanguageTab() {
               <span className="setdlg-item-sub">زبان پیش‌فرض برنامه</span>
             </span>
             <Check size={18} className="setdlg-lang-check" />
-          </button>
-          <button
-            type="button"
-            className="setdlg-lang-item"
-            onClick={() => toast.info('زبان انگلیسی به‌زودی به برنامه اضافه می‌شود.')}
-          >
-            <span className="setdlg-lang-flag">🇬🇧</span>
-            <span className="setdlg-item-copy">
-              <span className="setdlg-item-label">English</span>
-              <span className="setdlg-item-sub">قابل استفاده نیست</span>
-            </span>
-            <Badge tone="gray">به‌زودی</Badge>
           </button>
         </div>
       </div>

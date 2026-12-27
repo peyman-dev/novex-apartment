@@ -15,6 +15,7 @@ import { CrudSection } from '../../components/CrudSection.jsx';
 import { FormModal, moneyCell, dateCell } from '../../components/common.jsx';
 import { formatMoney, toPersianDigits, toEnglishDigits } from '../../utils/format.js';
 import { statusLabel } from '../../utils/labels.js';
+import { valueLabel } from '../../utils/options.js';
 
 export default function BillsPage() {
   const { effectiveRole } = useAuth();
@@ -160,7 +161,7 @@ function AllBillsTab() {
   const unitOptions = (() => {
     const map = new Map();
     for (const b of billsMetaQ.items) {
-      if (b.unit_id && !map.has(b.unit_id)) map.set(b.unit_id, b.unit_title || `واحد ${b.unit_id}`);
+      if (b.unit_id && !map.has(b.unit_id)) map.set(b.unit_id, b.unit_title || b.unit_code || 'واحد ثبت‌شده');
     }
     return [...map.entries()]
       .map(([value, label]) => ({ value, label: toPersianDigits(String(label)) }))
@@ -362,7 +363,7 @@ function StatementBox({ bill }) {
         columns={[
           { key: 'title', label: 'بابت پرداخت', render: (s) => s.applies_to || s.payer_name || s.title || 'تسویه مالی' },
           { key: 'amount', label: 'مبلغ', render: (s) => moneyCell(s.amount || s.value) },
-          { key: 'method', label: 'روش پرداخت', render: (s) => s.method || '—' },
+          { key: 'method', label: 'روش پرداخت', render: (s) => valueLabel(s.method) },
           { key: 'created_at', label: 'تاریخ', render: (s) => dateCell(s.created_at || s.paid_at || s.date) },
         ]}
       />

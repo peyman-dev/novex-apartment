@@ -15,7 +15,7 @@ const fundFields = [
   { name: 'fund_type', type: 'select', label: 'نوع صندوق', options: FUND_TYPE_OPTS, defaultValue: 'operating' },
   { name: 'bank_name', label: 'نام بانک' },
   { name: 'account_holder', label: 'صاحب حساب' },
-  { name: 'iban', label: 'شماره شبا (IR...)', ltr: true, full: true, placeholder: 'IR000000000000000000000000' },
+  { name: 'iban', label: 'شماره شبا', ltr: true, full: true, placeholder: 'شماره شبا را وارد کنید' },
   { name: 'opening_balance', type: 'money', label: 'موجودی اولیه (ریال)' },
   { name: 'is_active', type: 'switch', label: 'صندوق فعال باشد', defaultValue: true },
   { name: 'description', type: 'textarea', label: 'توضیحات', rows: 2, full: true },

@@ -125,7 +125,7 @@ function buildUrl(op, pathParams = {}, query = {}) {
   const path = op.pathParams.reduce((acc, p) => {
     const value = pathParams[p.name] ?? pathParams[p.name.replace(/^.*_/, '')];
     if (value === undefined || value === null || value === '') {
-      throw new ApiError(`شناسه «${p.name}» برای اجرای این سرویس لازم است.`, { status: 400 });
+      throw new ApiError('اطلاعات لازم برای اجرای این بخش کامل نیست.', { status: 400 });
     }
     return acc.replace(`{${p.name}}`, encodeURIComponent(value));
   }, op.path);
@@ -292,7 +292,7 @@ function requestViaXhr(url, options, body, token, onUploadProgress) {
 
 export async function exec(operationId, args = {}, _retried = false) {
   const op = operationMap[operationId];
-  if (!op) throw new ApiError(`عملیات ناشناخته: ${operationId}`, { status: 404 });
+  if (!op) throw new ApiError('عملیات درخواستی در دسترس نیست.', { status: 404 });
   const normalizedArgs = {
     ...args,
     pathParams: args.pathParams || args.path || {},
@@ -391,7 +391,7 @@ export async function exec(operationId, args = {}, _retried = false) {
 
 export function get(operationId, params = {}, options = {}) {
   const op = operationMap[operationId];
-  if (!op) throw new ApiError(`عملیات ناشناخته: ${operationId}`);
+  if (!op) throw new ApiError('عملیات درخواستی در دسترس نیست.');
   const pathParams = { ...(options.pathParams || options.path || {}) };
   const query = { ...(options.query || {}) };
   for (const [key, value] of Object.entries(params || {})) {

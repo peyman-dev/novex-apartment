@@ -2,8 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, ChevronLeft, ChevronDown, ArrowUpDown, Download, RotateCcw, Search } from 'lucide-react';
 import { cx, EmptyState, ErrorState, Skeleton, Badge, StatusBadge } from './primitives.jsx';
-import { toArray, paginationInfo, formatNumber, formatMoney, formatDate, formatDateTime, toPersianDigits } from '../utils/format.js';
+import { toArray, paginationInfo, formatNumber, formatMoney, formatDate, formatDateTime, toPersianDigits, isUuid, cleanDisplayText } from '../utils/format.js';
 import { fieldLabel, statusLabel } from '../utils/labels.js';
+import { valueLabel } from '../utils/options.js';
 
 export function Tabs({ items = [], value, active, onChange, className, variant = 'line' }) {
   const selected = value ?? active ?? items[0]?.id;
@@ -78,14 +79,18 @@ export function Pagination({ data, page, pages, count, limit, onChange, compact 
 
 export function autoCell(value, field = '') {
   if (value === null || value === undefined || value === '') return <span className="muted">—</span>;
+  if (typeof value === 'string' && /^(?:null|undefined)(?:\s+(?:null|undefined))*$/i.test(value.trim())) return <span className="muted">—</span>;
   if (typeof value === 'boolean') return value ? <Badge tone="mint">بله</Badge> : <Badge tone="gray">خیر</Badge>;
+  if (typeof value === 'string' && isUuid(value)) return <span className="muted">—</span>;
+  if (/(^|_)status_code$/.test(field)) return <span className="muted">—</span>;
   if (typeof value === 'object') {
     if (Array.isArray(value)) return `${formatNumber(value.length)} مورد`;
-    return value.name || value.title || value.full_name || value.option || value.label || 'جزئیات';
+    return cleanDisplayText(value.name || value.title || value.full_name || value.option || value.label, 'جزئیات');
   }
   if (/status/.test(field)) return <StatusBadge status={value} />;
-  if (field === 'role') return statusLabel(value) || value;
-  if (/^(_|\b)/.test('') && false) return value;
+  if (field === 'role' || field === 'priority' || /(^|_)(type|kind|direction|method|channel|audience|payer|shift|frequency|entry)$/.test(field)) {
+    return valueLabel(value);
+  }
   return String(value);
 }
 
@@ -191,5 +196,5 @@ export function ExportButton({ filename = 'parteman-report.csv', columns, rows =
     const { downloadCsv } = await import('../utils/format.js');
     downloadCsv(filename, columns.map((c) => ({ label: c.label, value: (r) => { const v = c.render ? c.render(r) : r[c.key]; return typeof v === 'object' && v !== null ? (v.props ? '' : (Array.isArray(v) ? `${v.length} مورد` : (v.label || v.name || v.title || v.full_name || v.option || 'جزئیات'))) : v; } })), rows);
   };
-  return <button type="button" className="btn btn-outline btn-sm" onClick={exportNow} disabled={!rows.length}><Download size={15} /> خروجی CSV</button>;
+  return <button type="button" className="btn btn-outline btn-sm" onClick={exportNow} disabled={!rows.length}><Download size={15} /> دانلود گزارش</button>;
 }

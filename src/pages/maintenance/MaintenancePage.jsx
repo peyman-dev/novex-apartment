@@ -106,7 +106,7 @@ function TicketBoard({ onOpen }) {
           return (
             <div className="ticket-lane" key={status}>
               <div className="ticket-lane-head">
-                <span>{opts?.label || status}</span>
+                <span>{opts?.label || statusLabel(status)}</span>
                 <Badge tone={idx === 0 ? 'blue' : idx === 1 ? 'amber' : idx === 2 ? 'purple' : 'mint'}>{toPersianDigits(items.length)}</Badge>
               </div>
               {items.length === 0 ? <p className="muted small text-center" style={{ padding: 14 }}>موردی نیست</p> : items.map((t) => (

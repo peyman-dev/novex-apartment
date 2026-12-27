@@ -1,7 +1,8 @@
 import React, { useId } from 'react';
 import { Loader2, AlertCircle, Inbox, Lock, SearchX, RefreshCw, ChevronLeft } from 'lucide-react';
-import { initials, formatMoney, formatNumber, formatDateTime, toPersianDigits } from '../utils/format.js';
-import { statusLabel, fieldLabel, ROLE_LABELS } from '../utils/labels.js';
+import { initials, formatMoney, formatNumber, formatDateTime, toPersianDigits, isUuid, cleanDisplayText } from '../utils/format.js';
+import { fieldLabel, roleLabel } from '../utils/labels.js';
+import { valueLabel } from '../utils/options.js';
 
 export const cx = (...parts) => parts.flatMap((x) => (Array.isArray(x) ? x : x ? [x] : [])).filter(Boolean).join(' ');
 
@@ -47,13 +48,13 @@ export function StatusBadge({ status, value, label }) {
   else if (['overdue', 'failed', 'rejected', 'locked', 'urgent', 'denied'].some((s) => v.includes(s)) || raw === 'FAILED') tone = 'red';
   else if (['in_progress', 'open', 'new', 'high'].some((s) => v.includes(s))) tone = 'blue';
   else if (['sent', 'issued'].some((s) => v.includes(s))) tone = 'purple';
-  const text = label ?? (v === 'success' ? 'موفق' : statusLabel(raw));
+  const text = label ?? (raw === null || raw === undefined || raw === '' ? 'نامشخص' : valueLabel(raw));
   return <Badge tone={tone} dot>{text}</Badge>;
 }
 
 export function RoleBadge({ role }) {
   const tones = { manager: 'blue', owner: 'amber', resident: 'mint', super_admin: 'dark' };
-  return <Badge tone={tones[role] || 'gray'}>{ROLE_LABELS[role] || role || 'نقش نامشخص'}</Badge>;
+  return <Badge tone={tones[role] || 'gray'}>{roleLabel(role)}</Badge>;
 }
 
 const AVATAR_GRADIENTS = [
@@ -62,10 +63,11 @@ const AVATAR_GRADIENTS = [
   'linear-gradient(135deg,#ef6b7d,#c83d57)', 'linear-gradient(135deg,#3798f5,#2463c7)',
 ];
 export function Avatar({ name = '', src, size = 'md', className, status = false }) {
-  const hash = String(name || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  const displayName = cleanDisplayText(name, '');
+  const hash = displayName.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
   return (
     <span className={cx('avatar', `avatar-${size}`, className)}>
-      {src ? <img src={src} alt={name || 'تصویر پروفایل'} /> : <span className="avatar-initials" style={{ background: AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] }}>{initials(name)}</span>}
+      {src ? <img src={src} alt={displayName || 'تصویر پروفایل'} /> : <span className="avatar-initials" style={{ background: AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length] }}>{initials(displayName)}</span>}
       {status && <i className="avatar-online" />}
     </span>
   );
@@ -207,17 +209,24 @@ export function SkeletonList({ count = 5 }) {
   return <div className="skeleton-list">{Array.from({ length: count }, (_, i) => <div className="skeleton-row" key={i}><Skeleton width={42} height={42} radius={14} /><div className="flex-1"><Skeleton width="42%" height={13} /><Skeleton width="68%" height={10} style={{ marginTop: 8 }} /></div><Skeleton width={74} height={26} radius={20} /></div>)}</div>;
 }
 
-function formatCell(value) {
+function formatCell(value, key = '') {
   if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string' && /^(?:null|undefined)(?:\s+(?:null|undefined))*$/i.test(value.trim())) return '—';
   if (typeof value === 'boolean') return value ? 'بله' : 'خیر';
+  if (/(^|_)status_code$/.test(key)) return '—';
   if (typeof value === 'number') return formatNumber(value);
-  if (typeof value === 'object') return Array.isArray(value) ? `${toPersianDigits(value.length)} مورد` : (value.name || value.title || value.label || value.option || 'جزئیات');
+  if (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value) && /(^|_)(amount|balance|total_amount|opening_balance|cost|fee|fee_amount|price|value|amount_paid|monthly_charge|collected_amount|income_total|expense_total|total_charge|late_penalty_fixed_amount)$/.test(key)) return formatNumber(value);
+  if (isUuid(value)) return '—';
+  if (typeof value === 'object') return Array.isArray(value) ? `${toPersianDigits(value.length)} مورد` : cleanDisplayText(value.name || value.title || value.label || value.option, 'جزئیات');
+  if (typeof value === 'string' && /(^|_)(status|state|role|priority|type|kind|direction|method|channel|audience|payer|shift|frequency|entry)$/.test(key)) {
+    return valueLabel(value);
+  }
   return String(value);
 }
 
 export function DetailGrid({ data, fields, columns = 2, emptyText = 'اطلاعاتی ثبت نشده است' }) {
   if (!data || typeof data !== 'object') return <EmptyState compact title="اطلاعاتی دریافت نشد" description={typeof data === 'string' || typeof data === 'number' ? String(data) : emptyText} />;
-  const list = fields || Object.entries(data).filter(([k, v]) => !k.startsWith('_') && k !== 'raw' && !['created_by_password', 'password'].includes(k)).map(([key, value]) => ({ key, label: fieldLabel(key), value }));
+  const list = fields || Object.entries(data).filter(([k, v]) => !k.startsWith('_') && k !== 'raw' && !['created_by_password', 'password'].includes(k) && !/(^|_)status_code$/.test(k)).map(([key, value]) => ({ key, label: fieldLabel(key), value }));
   if (!list.length) return <EmptyState compact title="اطلاعاتی دریافت نشد" />;
   return (
     <dl className={cx('detail-grid', `detail-cols-${columns}`)}>
@@ -229,7 +238,7 @@ export function DetailGrid({ data, fields, columns = 2, emptyText = 'اطلاع�
           <div className={cx('detail-item', f.full && 'span-full')} key={f.key || f.label}>
             <dt>{f.label || fieldLabel(f.key)}</dt>
             <dd className={cx(isComplex && 'detail-json')}>
-              {React.isValidElement(value) ? value : isComplex ? formatCell(value) : isDate ? formatDateTime(value) : f.key && /iban|code|phone|identifier|tracking/i.test(f.key) ? <span className="ltr">{formatCell(value)}</span> : formatCell(value)}
+              {React.isValidElement(value) ? value : isComplex ? formatCell(value) : isDate ? formatDateTime(value) : f.key && /iban|code|phone|identifier|tracking/i.test(f.key) ? <span className="ltr">{formatCell(value, f.key)}</span> : formatCell(value, f.key)}
             </dd>
           </div>
         );

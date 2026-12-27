@@ -98,7 +98,7 @@ export default function AssetsPage() {
 function parkingFields() {
   return [
     { name: 'code', label: 'کد / شماره جایگاه پارکینگ', required: true },
-    { name: 'spot_type', type: 'select', label: 'نوع جایگاه', options: [{ value: 'standard', label: 'استاندارد' }, { value: 'parking', label: 'مسقف / باکس' }] },
+    { name: 'spot_type', type: 'select', label: 'نوع جایگاه', options: [{ value: 'standard', label: 'استاندارد' }, { value: 'covered', label: 'مسقف / باکس' }] },
     { name: 'floor', type: 'number', label: 'طبقه (مثلاً -1 برای منفی یک)' },
     { name: 'area_sqm', type: 'number', label: 'مساحت (متر مربع)' },
   ];

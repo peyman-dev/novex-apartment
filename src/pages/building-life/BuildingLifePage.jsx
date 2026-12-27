@@ -81,14 +81,14 @@ export default function BuildingLifePage() {
             { name: 'resident_name', label: 'نام ساکن / متقاضی', required: true },
             { name: 'happened_on', type: 'date', label: 'تاریخ تحویل', required: true },
             { name: 'status', type: 'select', label: 'وضعیت', options: [{ value: 'done', label: 'انجام شده' }, { value: 'scheduled', label: 'برنامه‌ریزی شده' }] },
-            { name: 'checklist', type: 'tags', label: 'چک‌لیست اقلام و مدارک تحویلی', suggestions: ['کارت آپارتمان', 'کلید لابی', 'ریموت پارکینگ', 'تست کنتور آب', 'تست آسانسور'], full: true },
+            { name: 'checklist', type: 'tags', label: 'چک‌لیست اقلام و مدارک تحویلی', suggestions: ['کارت آپارتمان', 'کلید لابی', 'ریموت پارکینگ', 'قرائت کنتور آب', 'بازبینی آسانسور'], full: true },
             { name: 'note', label: 'یادداشت', full: true },
           ]}
           columns={[
             { key: 'kind', label: 'نوع', render: (h) => <Badge tone={h.kind === 'move_out' ? 'amber' : 'mint'}>{h.kind === 'move_out' ? 'خروج / تخلیه' : 'ورود / اسکان'}</Badge> },
             { key: 'resident_name', label: 'ساکن' }, { key: 'unit_title', label: 'واحد' },
             { key: 'happened_on', label: 'تاریخ', render: (h) => dateCell(h.happened_on) },
-            { key: 'status', label: 'وضعیت', render: (h) => <StatusBadge status={h.status} label={h.status === 'done' ? 'تکمیل شده' : h.status} /> },
+            { key: 'status', label: 'وضعیت', render: (h) => <StatusBadge status={h.status} label={statusLabel(h.status)} /> },
           ]}
         />
       )}
@@ -103,7 +103,7 @@ export default function BuildingLifePage() {
           statusOptions={[{ value: 'active', label: 'فعال' }, { value: 'on_leave', label: 'مرخصی' }]}
           columns={[
             { key: 'full_name', label: 'نام و نام خانوادگی', render: (s) => <span className="fw-700">{s.full_name}</span> },
-            { key: 'role', label: 'سمت', render: (s) => <Badge tone="blue">{s.role || 'خدمات'}</Badge> },
+            { key: 'role', label: 'سمت', render: (s) => <Badge tone="blue">{s.role ? valueLabel(s.role) : 'خدمات'}</Badge> },
             { key: 'phone', label: 'شماره تماس', render: (s) => <span className="ltr">{s.phone || '—'}</span> },
             { key: 'shift', label: 'شیفت کاری', render: (s) => valueLabel(s.shift) },
             { key: 'status', label: 'وضعیت', render: (s) => <Badge tone={s.status !== 'inactive' && s.status !== 'on_leave' ? 'mint' : 'amber'}>{s.status === 'on_leave' ? 'مرخصی' : 'در خدمت'}</Badge> },
@@ -229,7 +229,7 @@ function MeterReadings({ meter }) {
 
         operation="postmeters_id_readings" pathParams={{ id: meter.id }}
         fields={[
-          { name: 'value', label: 'عدد کنتور (رشته عددی)', required: true, ltr: true, placeholder: 'مثلاً 4820' },
+          { name: 'value', label: 'عدد کنتور', required: true, ltr: true, placeholder: 'مثلاً 4820' },
           { name: 'read_on', type: 'date', label: 'تاریخ قرائت' },
           { name: 'note', label: 'یادداشت قرائت', full: true },
         ]}

@@ -44,7 +44,7 @@ export default function OrganisationPage() {
           deleteOp="deleteemergency_contacts_id" deleteConfirmMessage="این شماره اضطراری حذف شود؟"
           columns={[
             { key: 'name', label: 'نام مرجع / واحد', render: (e) => <div className="row gap-10"><span className="badge badge-red"><Siren size={16} /></span><span className="fw-800">{e.name}</span></div> },
-            { key: 'role', label: 'حوزه خدمت', render: (e) => <Badge tone="red">{e.role || 'اضطراری'}</Badge> },
+            { key: 'role', label: 'حوزه خدمت', render: (e) => <Badge tone="red">{e.role ? valueLabel(e.role) : 'اضطراری'}</Badge> },
             { key: 'phone', label: 'شماره تماس', render: (e) => <a className="btn btn-soft btn-sm ltr" href={`tel:${e.phone}`}>{e.phone}</a> },
             { key: 'is_24h', label: 'ساعات پاسخگویی', render: (e) => e.is_24h ? <Badge tone="mint">۲۴ ساعته</Badge> : <Badge tone="gray">ساعات اداری</Badge> },
             { key: 'address', label: 'نشانی', render: (e) => e.address || '—' },
@@ -314,7 +314,7 @@ const complexFields = [
 
 const emergencyFields = [
   { name: 'name', label: 'نام سازمان یا خدمت', required: true },
-  { name: 'phone', label: 'شماره تماس اضطراری', required: true, ltr: true, placeholder: 'مثلاً 125 یا 09121234567' },
+  { name: 'phone', label: 'شماره تماس اضطراری', required: true, ltr: true, placeholder: 'شماره تماس را وارد کنید' },
   { name: 'role', label: 'حوزه خدمت (مثلاً آتش‌نشانی، تاسیسات...)' },
   { name: 'is_24h', type: 'switch', label: 'پاسخگویی ۲۴ ساعته', defaultValue: true },
   { name: 'address', label: 'نشانی مرکز یا پایگاه', full: true },

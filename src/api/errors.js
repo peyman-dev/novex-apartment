@@ -31,25 +31,36 @@ const STATUS_MESSAGES = {
   504: 'پاسخ‌دهی بیش از حد طول کشید. لطفاً دوباره تلاش کنید.',
 };
 
+function persianMessage(value, fallback = 'مقدار واردشده معتبر نیست.') {
+  const text = String(value ?? '');
+  return /[\u0600-\u06FF]/.test(text) && !/[A-Za-z_]/.test(text) ? text : fallback;
+}
+
+function cleanFieldErrors(errors = {}) {
+  return Object.fromEntries(Object.entries(errors || {}).map(([key, value]) => [key, Array.isArray(value) ? value.map((item) => persianMessage(item)) : persianMessage(value)]));
+}
+
 export function extractFieldErrors(body) {
   const raw = body?.data?.errors ?? body?.errors ?? body?.data?.fields_errors ?? null;
   if (!raw || typeof raw !== 'object') return {};
   const result = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (Array.isArray(value)) result[key] = value.map(String).join('، ');
-    else if (typeof value === 'string') result[key] = value;
-    else if (value && typeof value === 'object') result[key] = Object.values(value).flat().join('، ');
+    if (Array.isArray(value)) result[key] = value.map((item) => persianMessage(item)).join('، ');
+    else if (typeof value === 'string') result[key] = persianMessage(value);
+    else if (value && typeof value === 'object') result[key] = Object.values(value).flat().map((item) => persianMessage(item)).join('، ');
   }
   return result;
 }
 
 export function normalizeApiError(body, status = 0, extra = {}) {
-  const fieldErrors = extra.fieldErrors || extractFieldErrors(body);
+  const fieldErrors = cleanFieldErrors(extra.fieldErrors || extractFieldErrors(body));
   const detail = typeof body?.detail === 'string' ? body.detail : '';
   const serverMsg = typeof body?.message === 'string' ? body.message : (detail || (typeof body?.error === 'string' ? body.error : ''));
   const nonField = Array.isArray(body?.data?.errors) ? body.data.errors.join('، ') : body?.data?.detail;
   const statusMsg = STATUS_MESSAGES[status] || STATUS_MESSAGES[Math.floor(status / 100) * 100] || 'پاسخ نامعتبر دریافت شد.';
-  let message = serverMsg || nonField || statusMsg;
+  const safeServerMessage = persianMessage(serverMsg, '');
+  const safeNonFieldMessage = persianMessage(nonField, '');
+  let message = safeServerMessage || safeNonFieldMessage || statusMsg;
   if (status === 0) message = STATUS_MESSAGES[0];
   return new ApiError(message, {
     status,

@@ -9,6 +9,7 @@ import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
 import { toPersianDigits } from '../../utils/format.js';
 import { addDaysIso } from '../../utils/format.js';
+import { statusLabel } from '../../utils/labels.js';
 
 const pollFields = [
   { name: 'title', label: 'عنوان نظرسنجی', required: true, full: true, placeholder: 'مثلاً انتخاب رنگ نمای ساختمان' },
@@ -90,7 +91,7 @@ export default function PollsPage() {
               <div className="between wrap gap-8">
                 <div className="row gap-6 wrap">
                   {p.category?.name && <Badge tone="purple">{p.category.name}</Badge>}
-                  <Badge tone={p.status === 'active' ? 'mint' : 'gray'}>{p.status === 'active' ? 'فعال و در حال رأی‌گیری' : p.status}</Badge>
+                  <Badge tone={p.status === 'active' ? 'mint' : 'gray'}>{p.status === 'active' ? 'فعال و در حال رأی‌گیری' : statusLabel(p.status || 'ended')}</Badge>
                   {p.is_secret && <Badge tone="amber"><Shield size={11} /> مخفی</Badge>}
                 </div>
                 <div className="row gap-4">

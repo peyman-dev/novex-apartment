@@ -1,14 +1,19 @@
-import { statusLabel, PRIORITY_LABELS } from './labels.js';
+import { statusLabel, PRIORITY_LABELS, WALLET_TYPES } from './labels.js';
 import { toPersianDigits } from './format.js';
 
 export const VALUE_LABELS = {
   // status & general
-  active: 'فعال', inactive: 'غیرفعال', pending: 'در انتظار تأیید', approved: 'تأیید شده', rejected: 'رد شده',
+  active: 'فعال', inactive: 'غیرفعال', pending: 'در انتظار تأیید', pending_verification: 'در انتظار تأیید', approved: 'تأیید شده', rejected: 'رد شده',
   cancelled: 'لغو شده', canceled: 'لغو شده', open: 'باز', in_progress: 'در حال انجام', waiting: 'در انتظار',
   resolved: 'حل شده', closed: 'بسته شده', paid: 'پرداخت شده', unpaid: 'پرداخت نشده', overdue: 'سررسید گذشته',
   received: 'تحویل در نگهبانی', delivered: 'تحویل به ساکن', inside: 'حاضر در ساختمان', exited: 'خارج شده',
   locked: 'قفل شده', unlocked: 'باز', vacant: 'خالی', occupied: 'مستقر', available: 'آماده',
   suspended: 'متوقف', revoked: 'لغو اعتبار', sent: 'ارسال شده', completed: 'تکمیل شده', found: 'یافت شده',
+  done: 'انجام شده', scheduled: 'برنامه‌ریزی شده', on_leave: 'مرخصی', ended: 'پایان یافته',
+  message: 'پیام', payment: 'پرداخت', reset: 'بازنشانی', ticket: 'تیکت', bulletin: 'اطلاعیه', charge: 'شارژ',
+  single: 'انتخاب تکی', multiple: 'انتخاب چندتایی', '24h': 'شبانه‌روزی',
+  group: 'گروهی', private: 'خصوصی', covered: 'مسقف',
+  has_elevator: 'آسانسور', has_parking: 'پارکینگ', has_storage: 'انباری', has_lobby: 'لابی', has_roof: 'بام',
   // roles / payer
   manager: 'مدیر ساختمان', owner: 'مالک', resident: 'ساکن', super_admin: 'مدیر کل سامانه',
   // fund & ledger
@@ -34,7 +39,8 @@ export const VALUE_LABELS = {
 export function valueLabel(v) {
   if (v === null || v === undefined || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'بله' : 'خیر';
-  return VALUE_LABELS[v] || VALUE_LABELS[String(v).toLowerCase()] || statusLabel(v);
+  const text = String(v);
+  return VALUE_LABELS[v] || WALLET_TYPES[v] || VALUE_LABELS[text.toLowerCase()] || PRIORITY_LABELS[v] || PRIORITY_LABELS[text.toLowerCase()] || statusLabel(v);
 }
 
 export function priorityLabel(v) { return PRIORITY_LABELS[v] || valueLabel(v); }

@@ -13,7 +13,7 @@ import { SearchInput } from '../../design-system/form.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal } from '../../components/common.jsx';
-import { formatDateTime, toPersianDigits } from '../../utils/format.js';
+import { formatDateTime, toPersianDigits, personName, itemTitle } from '../../utils/format.js';
 
 export default function MessengerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -220,7 +220,7 @@ export default function MessengerPage() {
                 <button key={room.id} type="button" className={`room-item ${room.id === activeRoomId ? 'active' : ''}`} onClick={() => selectRoom(room)}>
                   <Avatar name={room.name || room.title} size="md" color={isGroup ? '#4e63f5' : undefined} />
                   <div className="room-copy">
-                    <div className="room-title">{room.name || room.title}</div>
+                    <div className="room-title">{itemTitle(room, 'گفتگو')}</div>
                     <div className="room-last">{last?.content || (isGroup ? 'گروه همسایگان و اعضای ساختمان' : 'گفتگوی خصوصی یک‌به‌یک')}</div>
                   </div>
                   <div className="room-meta">
@@ -247,9 +247,9 @@ export default function MessengerPage() {
                   <button type="button" className="btn btn-soft btn-sm" onClick={() => { setMobileRoomOpen(false); setSearchParams({}, { replace: true }); }} title="بازگشت به فهرست اتاق‌ها">
                     <ArrowRight size={16} />
                   </button>
-                  <Avatar name={activeRoom?.name || activeRoom?.title} size="md" />
+                  <Avatar name={itemTitle(activeRoom, 'گفتگو')} size="md" />
                   <div>
-                    <div className="fw-800 fs-14">{activeRoom?.name || activeRoom?.title || 'گفتگو'}</div>
+                    <div className="fw-800 fs-14">{itemTitle(activeRoom, 'گفتگو')}</div>
                     <div className="muted small" style={{ fontSize: 11 }}>
                       {activeRoom?.room_type === 'group' ? 'گفتگوی گروهی ساختمان' : 'گفتگوی خصوصی'} • پیام‌رسان زنده
                     </div>
@@ -290,9 +290,9 @@ export default function MessengerPage() {
                       {selectMode && (
                         <span className={`msg-select-check ${checked ? 'checked' : ''}`}>{checked && <Check size={12} color="#fff" style={{ display: 'block', margin: 2 }} />}</span>
                       )}
-                      {!isMine && <Avatar name={`${m.sender?.first_name || ''} ${m.sender?.last_name || ''}`} size="xs" />}
+                      {!isMine && <Avatar name={personName(m.sender, 'همسایه')} size="xs" />}
                       <div className="msg-bubble">
-                        {!isMine && <div className="msg-sender-name">{[m.sender?.first_name, m.sender?.last_name].filter(Boolean).join(' ') || 'همسایه'}</div>}
+                        {!isMine && <div className="msg-sender-name">{personName(m.sender, 'همسایه')}</div>}
                         {m.attachment && (
                           isDataImg
                             ? <img src={m.attachment} alt="تصویر ارسال‌شده" className="msg-attachment-img" />
@@ -399,9 +399,9 @@ function NewPrivateModal({ open, onClose, onDone }) {
         {membersQ.loading ? <p className="muted small">در حال دریافت فهرست همسایه‌ها...</p> : membersQ.items.map((m) => (
           <div key={m.id} className="row between card" style={{ padding: '10px 14px' }}>
             <div className="row gap-10">
-              <Avatar name={m.name || `${m.first_name} ${m.last_name}`} size="sm" />
+              <Avatar name={personName(m, 'همسایه')} size="sm" />
               <div>
-                <div className="fw-700 fs-13">{m.full_name || m.name}</div>
+                <div className="fw-700 fs-13">{personName(m, 'همسایه')}</div>
                 <div className="muted small ltr">{m.phone_number}</div>
               </div>
             </div>
@@ -417,12 +417,13 @@ function RoomInfoBox({ room, onDeleteRoom }) {
   const isGroup = room.room_type === 'group';
   const baseQ = useQuery('getchat_rooms_id', { params: { id: room.id }, enabled: true });
   const infoQ = useQuery('getchat_rooms_id_info', { params: { id: room.id }, enabled: true });
+  const privQ = useQuery('getchat_rooms_id_private', { params: { id: room.id }, enabled: !isGroup });
   return (
     <div className="stack">
-      <DetailGrid data={{ ...(baseQ.data || {}), ...(infoQ.data || {}) }} fields={[
+      <DetailGrid data={{ ...(baseQ.data || {}), ...(infoQ.data || {}), ...(privQ.data || {}) }} fields={[
         { key: 'name', label: 'نام اتاق' },
         { key: 'room_type', label: 'نوع گفتگو', render: (d) => d.room_type === 'group' ? 'گروهی' : 'خصوصی' },
-        { key: 'members_count', label: 'تعداد اعضا (در گروه)' },
+        ...(isGroup ? [{ key: 'members_count', label: 'تعداد اعضا' }] : []),
         { key: 'id', label: 'شناسه اتاق', full: true },
       ]} />
       <div className="row justify-end">

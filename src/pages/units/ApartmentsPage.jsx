@@ -9,8 +9,9 @@ import { DataTable } from '../../design-system/data.jsx';
 import { useToast } from '../../design-system/toast.jsx';
 import { SmartForm } from '../../components/SmartForm.jsx';
 import { FormModal, moneyCell, BarsChart } from '../../components/common.jsx';
-import { APT_STATUS_OPTS, VALUE_LABELS } from '../../utils/options.js';
+import { APT_STATUS_OPTS, valueLabel } from '../../utils/options.js';
 import { toPersianDigits, formatMoney, formatDateTime } from '../../utils/format.js';
+import { roleLabel } from '../../utils/labels.js';
 
 export default function ApartmentsPage() {
   const { contexts, activeContext, user, refreshContextFromAccounts } = useAuth();
@@ -30,7 +31,7 @@ export default function ApartmentsPage() {
       if (!byApt.has(c.apartment_id)) byApt.set(c.apartment_id, { ...c, roles: new Set([c.role]) });
       else byApt.get(c.apartment_id).roles.add(c.role);
     }
-    const arr = [...byApt.values()].map((a) => ({ ...a, roleLabels: [...a.roles].join(', ') }));
+    const arr = [...byApt.values()].map((a) => ({ ...a, roleLabels: [...a.roles].map(roleLabel).join('، ') }));
     for (const a of saQ.items) {
       if (!arr.some((x) => x.apartment_id === a.id)) arr.push({ ...a, apartment_id: a.apartment_id || a.id, fromAdmin: true });
     }
@@ -72,7 +73,7 @@ export default function ApartmentsPage() {
           <div className="card card-padded stack" key={apt.apartment_id}>
             <div className="between">
               <span className="section-icon"><Building2 size={22} /></span>
-              <StatusBadge status={apt.status || (apt.is_active !== false ? 'active' : 'inactive')} label={apt.status === 'active' || (!apt.status && apt.is_active !== false) ? 'فعال' : (VALUE_LABELS[apt.status] || apt.status)} />
+              <StatusBadge status={apt.status || (apt.is_active !== false ? 'active' : 'inactive')} label={valueLabel(apt.status || (apt.is_active !== false ? 'active' : 'inactive'))} />
             </div>
             <div>
               <h3 className="fw-800 fs-18">{apt.title}</h3>

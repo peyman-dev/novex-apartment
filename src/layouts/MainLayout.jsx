@@ -10,7 +10,7 @@ import { useQuery, useData } from '../contexts/DataContext.jsx';
 import { Avatar, Button, IconButton, RoleBadge, Badge, EmptyState } from '../design-system/primitives.jsx';
 import { Modal, Drawer, Dropdown } from '../design-system/overlays.jsx';
 import { useToast } from '../design-system/toast.jsx';
-import { formatNumber, toPersianDigits, itemTitle } from '../utils/format.js';
+import { formatNumber, toPersianDigits, itemTitle, personName } from '../utils/format.js';
 import { roleLabel } from '../utils/labels.js';
 import { useDebounced } from '../hooks/useDebounced.js';
 
@@ -153,9 +153,9 @@ function SidebarInner({ effectiveRole, onNavigate, notifCount }) {
 
       <div className="sidebar-footer">
         <div className="sidebar-user">
-          <Avatar name={`${user?.first_name || ''} ${user?.last_name || ''}`} src={user?.avatar} size="sm" status />
+          <Avatar name={personName(user, 'کاربر پارتمان')} src={user?.avatar} size="sm" status />
           <div className="sidebar-user-info">
-            <div className="sidebar-user-name">{[user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.phone_number || 'کاربر پارتمان'}</div>
+            <div className="sidebar-user-name">{personName(user, 'کاربر پارتمان')}</div>
             <div className="sidebar-user-role">{user?.phone_number || roleLabel(effectiveRole)}</div>
           </div>
           <ChevronLeft size={16} className="muted" style={{ cursor: 'pointer' }} onClick={() => navigate('/settings')} />
@@ -269,7 +269,7 @@ function GlobalSearchModal({ open, onClose }) {
                 <button type="button" key={item.id || i} className="command-item" onClick={() => { onClose(); navigate(g.to(item)); }}>
                   <Icon size={17} className="muted" />
                   <div className="min-w-0">
-                    <div className="command-item-title">{item.title || item.name || [item.first_name, item.last_name].filter(Boolean).join(' ') || item.code}</div>
+                    <div className="command-item-title">{itemTitle(item, item.code || 'مورد')}</div>
                     {(item.unit_title || item.description || item.code) && <div className="command-item-sub">{[item.unit_title, item.description].filter(Boolean).join(' • ') || item.code}</div>}
                   </div>
                 </button>
@@ -334,7 +334,7 @@ export default function MainLayout() {
     try { await data.mutate('postnotifications_id_read', { pathParams: { id: n.id }, body: {} }); } catch (err) { toast.error(err?.message || 'ثبت اعلان انجام نشد.'); }
   };
 
-  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.phone_number || 'کاربر پارتمان';
+  const fullName = personName(user, 'کاربر پارتمان');
   const notifItems = [
     ...notifications.slice(0, 5).map((n) => ({
       label: `${n.is_read ? '' : '• '}${n.title || 'اعلان جدید'}`.slice(0, 48),

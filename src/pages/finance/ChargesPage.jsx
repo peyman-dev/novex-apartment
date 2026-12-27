@@ -16,7 +16,7 @@ const chargeBaseFields = [
   { name: 'title', label: 'عنوان شارژ', required: true, placeholder: 'مثلاً شارژ ماهانه آذر ماه' },
   { name: 'total_amount', type: 'money', label: 'مبلغ کل شارژ (ریال)', required: true },
   { name: 'coefficient_type', type: 'select', label: 'نوع ضریب تسهیم', options: COEFFICIENT_OPTS, defaultValue: 'area' },
-  { name: 'charge_coefficient', label: 'ضریب اختصاصی (عدد رشته‌ای)', ltr: true, placeholder: 'مثلاً 1.2' },
+  { name: 'charge_coefficient', label: 'ضریب اختصاصی', ltr: true, placeholder: 'مثلاً 1.2' },
   { name: 'due_date', type: 'date', label: 'مهلت پرداخت', required: true },
   { name: 'payment_deadline_days', label: 'تعداد روز مهلت پرداخت', placeholder: '20' },
   { name: 'include_all_units', type: 'switch', label: 'شامل تمام واحدها شود', defaultValue: true, full: true },

@@ -7,8 +7,8 @@ import { useConfirm } from '../../design-system/overlays.jsx';
 import { PageHeader, SectionCard, StatCard, Button, Badge, Avatar, Alert, DetailGrid } from '../../design-system/primitives.jsx';
 import { DataTable } from '../../design-system/data.jsx';
 import { Input } from '../../design-system/form.jsx';
-import { toPersianDigits } from '../../utils/format.js';
-import { roleLabel } from '../../utils/labels.js';
+import { toPersianDigits, personName } from '../../utils/format.js';
+import { roleLabel, statusLabel } from '../../utils/labels.js';
 
 export default function AdminPage() {
   const { effectiveRole, switchContext, switchContextByIndex, contexts } = useAuth();
@@ -75,7 +75,7 @@ function AdminContent() {
   const ov = overviewQ.data || {};
 
   const grantSuperAdmin = async (u) => {
-    const ok = await confirm({ title: 'اعطای دسترسی مدیر کل', message: `به کاربر «${u.first_name} ${u.last_name}» دسترسی مدیر کل اعطا شود؟`, tone: 'warning' });
+    const ok = await confirm({ title: 'اعطای دسترسی مدیر کل', message: `به کاربر «${personName(u, 'کاربر')}» دسترسی مدیر کل اعطا شود؟`, tone: 'warning' });
     if (!ok) return;
     try {
       await data.mutate('postadmin_users_id_super_admin', { pathParams: { id: u.id }, body: {} });
@@ -84,7 +84,7 @@ function AdminContent() {
   };
 
   const revokeSuperAdmin = async (u) => {
-    const ok = await confirm({ title: 'لغو دسترسی مدیر کل', message: `دسترسی مدیر کل از «${u.first_name} ${u.last_name}» گرفته شود؟`, tone: 'danger' });
+    const ok = await confirm({ title: 'لغو دسترسی مدیر کل', message: `دسترسی مدیر کل از «${personName(u, 'کاربر')}» گرفته شود؟`, tone: 'danger' });
     if (!ok) return;
     try {
       await data.mutate('deleteadmin_users_id_super_admin', { pathParams: { id: u.id } });
@@ -120,7 +120,7 @@ function AdminContent() {
             rows={usersQ.items}
             onRowClick={(u) => setUserDetail(u)}
             columns={[
-              { key: 'full_name', label: 'کاربر', render: (u) => <div className="row gap-10"><Avatar name={`${u.first_name} ${u.last_name}`} size="sm" /><span className="fw-700">{u.first_name} {u.last_name}</span></div> },
+              { key: 'full_name', label: 'کاربر', render: (u) => <div className="row gap-10"><Avatar name={personName(u, 'کاربر')} size="sm" /><span className="fw-700">{personName(u, 'کاربر')}</span></div> },
               { key: 'phone_number', label: 'شماره همراه', render: (u) => <span className="ltr">{u.phone_number}</span> },
               { key: 'role', label: 'نقش فعلی', render: (u) => <Badge tone={u.role === 'super_admin' ? 'dark' : 'blue'}>{u.role === 'super_admin' ? 'مدیر کل' : roleLabel(u.role)}</Badge> },
               { key: 'actions', label: 'مدیریت نقش مدیر کل', render: (u) => (
@@ -141,15 +141,14 @@ function AdminContent() {
             rows={aptsQ.items}
             columns={[
               { key: 'title', label: 'عنوان ساختمان', render: (a) => <b>{a.title}</b> },
-              { key: 'status', label: 'وضعیت', render: (a) => <Badge tone="mint">{a.status || 'active'}</Badge> },
-              { key: 'id', label: 'شناسه ساختمان', render: (a) => <span className="ltr small muted">{a.id}</span> },
+              { key: 'status', label: 'وضعیت', render: (a) => <Badge tone="mint">{statusLabel(a.status || 'active')}</Badge> },
             ]}
           />
         </SectionCard>
       )}
 
       {userDetail && (
-        <SectionCard title={`پرونده کاربر: ${userDetail.first_name} ${userDetail.last_name}`} icon={ShieldCheck} actions={<Button size="xs" variant="soft" onClick={() => setUserDetail(null)}>بستن</Button>}>
+        <SectionCard title={`پرونده کاربر: ${personName(userDetail, 'کاربر')}`} icon={ShieldCheck} actions={<Button size="xs" variant="soft" onClick={() => setUserDetail(null)}>بستن</Button>}>
           <DetailGrid data={userDetail} />
         </SectionCard>
       )}

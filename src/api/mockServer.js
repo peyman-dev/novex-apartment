@@ -2,7 +2,7 @@
 // It is never used in 'live' transport mode. State is kept in localStorage for convenient demos.
 import contractData from './contractData.js';
 import { ApiError } from './errors.js';
-import { toArray, toEnglishDigits, formatJalali, matchesQuery, todayIso, addDaysIso } from '../utils/format.js';
+import { toArray, toEnglishDigits, formatJalali, matchesQuery, todayIso, addDaysIso, personName, toPersianDigits } from '../utils/format.js';
 
 const STORAGE_KEY = 'parteman.mock-db.v2';
 const now = () => new Date().toISOString();
@@ -84,7 +84,7 @@ function createSeed() {
     const isMyResident = i === 12;
     const vacant = i % 8 === 0 || i === 15;
     const pair = apt1Names[(i - 1) % apt1Names.length];
-    const ownerName = isMyOwned ? 'محمدرضا داوودی' : (vacant ? `${pair[0]} ${pair[1]}` : `${pair[0]} ${pair[1]}`);
+    const ownerName = isMyOwned ? 'محمدرضا داوودی' : (pair[0] ? `${pair[0]} ${pair[1]}` : '');
     const residentName = isMyResident ? 'محمدرضا داوودی' : vacant ? '' : pair[0] ? `${pair[0]} ${pair[1]}` : '';
     const floor = Math.ceil(i / 4) - 1;
     units.push({
@@ -402,7 +402,7 @@ function createSeed() {
   return db;
 }
 
-function toEnFaNumber(n) { return String(n); }
+function toEnFaNumber(n) { return toPersianDigits(n); }
 function toFaDigits(n) { return String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]); }
 
 function loadDb() {
@@ -411,7 +411,16 @@ function loadDb() {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed?.v === 2) { memoryDb = parsed; return memoryDb; }
+      if (parsed?.v === 2) {
+        // Remove the legacy placeholder produced by empty seed names.
+        for (const unit of parsed.units || []) {
+          if (unit.owner_name === 'null null') unit.owner_name = null;
+          if (unit.resident_name === 'null null') unit.resident_name = null;
+        }
+        memoryDb = parsed;
+        saveDb();
+        return memoryDb;
+      }
     }
   } catch { /* memory fallback */ }
   memoryDb = createSeed();
@@ -631,7 +640,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
   }
   if (method === 'POST' && path === '/auth/registrations/') {
     const phone = toEnglishDigits(body.phone_number || '');
-    if (!/^09\d{9}$/.test(phone)) fail('شماره همراه معتبر نیست.', 400, { phone_number: ['شماره همراه را به فرمت ۰۹xxxxxxxxx وارد کنید.'] });
+    if (!/^09\d{9}$/.test(phone)) fail('شماره همراه معتبر نیست.', 400, { phone_number: ['شماره همراه را به صورت ۱۱ رقم و با ۰۹ وارد کنید.'] });
     otpCodes.set(phone, '123456');
     return okEnvelope(op, null, 'کد ثبت‌نام ارسال شد');
   }
@@ -784,7 +793,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     return okEnvelope(op, db.apartments.filter((a) => matchesQuery(a, query.q)));
   }
   if (path === '/admin/users/' && method === 'GET') {
-    const list = db.users.filter((u) => matchesQuery({ ...u, name: `${u.first_name} ${u.last_name}` }, query.q));
+    const list = db.users.filter((u) => matchesQuery({ ...u, name: personName(u, '') }, query.q));
     return okEnvelope(op, query.limit ? list.slice(0, Number(query.limit)) : list);
   }
   if (/^\/admin\/users\/[^/]+\/super-admin\/$/.test(path)) {
@@ -926,9 +935,9 @@ export async function handleMockRequest(op, args = {}, helpers) {
       const phone = toEnglishDigits(body.phone_number || body.mobile || '');
       if (!/^09\d{9}$/.test(phone)) fail('شماره موبایل ساکن معتبر نیست.', 400, { phone_number: ['شماره ۱۱ رقمی معتبر وارد کنید.'] });
       if (u) {
-        const personName = [body.first_name, body.last_name].filter(Boolean).join(' ') || body.full_name || '';
-        if (body.role === 'owner') { u.owner_phone = phone; if (personName) u.owner_name = personName; u.owner_name = u.owner_name || u.owner_phone; }
-        else { u.resident_phone = phone; if (personName) u.resident_name = personName; u.status = 'occupied'; }
+        const fullName = personName(body, '');
+        if (body.role === 'owner') { u.owner_phone = phone; if (fullName) u.owner_name = fullName; u.owner_name = u.owner_name || u.owner_phone; }
+        else { u.resident_phone = phone; if (fullName) u.resident_name = fullName; u.status = 'occupied'; }
       }
       saveDb();
       return okEnvelope(op, u || null, body.send_invitation === false ? 'اطلاعات ساکن ثبت شد' : 'دعوت‌نامه عضویت برای ساکن ارسال شد', 201);
@@ -1458,7 +1467,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
   if (path === '/wallet/chart/' && method === 'GET') return okEnvelope(op, { items: [
     { label: 'فروردین', income: 28, expense: 16 }, { label: 'اردیبهشت', income: 32, expense: 22 }, { label: 'خرداد', income: 24, expense: 19 }, { label: 'تیر', income: 38, expense: 24 }, { label: 'مرداد', income: 30, expense: 27 }, { label: 'شهریور', income: 42, expense: 21 },
   ] });
-  if (path === '/wallet/recipients/' && method === 'GET') return okEnvelope(op, db.users.filter((u) => u.id !== db.activeUserId).slice(0, 6).map((u) => ({ name: `${u.first_name} ${u.last_name}`, phone: u.phone_number, target_phone: u.phone_number })));
+  if (path === '/wallet/recipients/' && method === 'GET') return okEnvelope(op, db.users.filter((u) => u.id !== db.activeUserId).slice(0, 6).map((u) => ({ name: personName(u, 'کاربر'), phone: u.phone_number, target_phone: u.phone_number })));
   if (path === '/wallet/transactions/' && method === 'GET') return okEnvelope(op, db.walletTransactions.map(cleanWalletTx), 'تراکنش‌های کیف پول دریافت شد');
   if (path === '/wallet/transactions/filters/' && method === 'GET') return okEnvelope(op, db.walletTransactions.map(cleanWalletTx), 'تراکنش‌های فیلترشده دریافت شد');
   m = path.match(/^\/wallet\/transactions\/([^/]+)\/?$/);
@@ -1549,7 +1558,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
 
   // Messenger HTTP + chat attachments multipart. Messages shape matches OpenAPI WebSocket description.
   if (path === '/chat/members/' && method === 'GET') {
-    return okEnvelope(op, db.users.filter((u) => u.id !== currentUser(db).id).map((u) => ({ ...cleanUser(u), name: `${u.first_name} ${u.last_name}`, full_name: `${u.first_name} ${u.last_name}`, role_label: ROLE_LABEL_PERSIAN[u.role] || u.role })), 'اعضای قابل گفتگو دریافت شدند');
+    return okEnvelope(op, db.users.filter((u) => u.id !== currentUser(db).id).map((u) => ({ ...cleanUser(u), name: personName(u, 'همسایه'), full_name: personName(u, 'همسایه'), role_label: ROLE_LABEL_PERSIAN[u.role] || u.role })), 'اعضای قابل گفتگو دریافت شدند');
   }
   if (path === '/chat/rooms/' && method === 'GET') return okEnvelope(op, db.rooms.map((r) => ({ ...r, member_count: 12, peer_online: true })), 'گفتگوهای شما دریافت شدند');
   if (path === '/chat/rooms/inbox/' && method === 'GET') return okEnvelope(op, db.rooms.map((r) => ({ ...r, peer_online: true })), 'صندوق ورودی ساختمان دریافت شد');
@@ -1565,7 +1574,7 @@ export async function handleMockRequest(op, args = {}, helpers) {
     if (!r) {
       const peer = db.users.find((u) => u.id === body.user_id);
       if (!peer) fail('کاربر موردنظر پیدا نشد.', 404);
-      r = { id: newUuid(), name: `${peer.first_name} ${peer.last_name}`, title: `${peer.first_name} ${peer.last_name}`, room_type: 'private', peer_id: peer.id, user_id: peer.id, unread_count: 0, updated_at: now() };
+      r = { id: newUuid(), name: personName(peer, 'همسایه'), title: personName(peer, 'همسایه'), room_type: 'private', peer_id: peer.id, user_id: peer.id, unread_count: 0, updated_at: now() };
       db.rooms.unshift(r); saveDb();
     }
     return okEnvelope(op, { ...r }, 'گفتگوی خصوصی آماده است', 201);
@@ -1663,7 +1672,7 @@ function updateUnitRole(u, body) {
     if (body.role === 'owner') u.owner_phone = body.phone_number || body.mobile;
     else u.resident_phone = body.phone_number || body.mobile;
   }
-  const name = body.full_name || [body.first_name, body.last_name].filter(Boolean).join(' ');
+  const name = personName(body, '');
   if (body.role === 'owner') { if (name) u.owner_name = name; }
   else { if (name) u.resident_name = name; if (u.status === 'vacant') u.status = 'occupied'; }
   if (body.status) u.status = body.status;

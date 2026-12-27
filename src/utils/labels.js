@@ -31,7 +31,7 @@ export const FIELD_LABELS = {
   category: 'دسته‌بندی', category_id: 'دسته‌بندی', charge_type: 'نوع شارژ', kind: 'نوع', spot_type: 'نوع جایگاه',
   parking_id: 'جایگاه پارکینگ', storage_id: 'انباری', assigned_to_role: 'نقش دریافت‌کننده', amenity_id: 'امکان رفاهی',
   amenity: 'امکان رفاهی', fee_currency: 'واحد هزینه', fund_id: 'صندوق', fund_type: 'نوع صندوق', direction: 'جهت تراکنش', entry_type: 'نوع سند مالی',
-  bank_name: 'نام بانک', iban: 'شماره شبا (IBAN)', method: 'روش پرداخت', applies_to: 'بابت', method_type: 'نوع تراکنش',
+  bank_name: 'نام بانک', iban: 'شماره شبا', method: 'روش پرداخت', applies_to: 'بابت', method_type: 'نوع تراکنش',
   payer: 'پرداخت‌کننده', vacant_payer: 'پرداخت‌کننده واحد خالی', owner_share_percent: 'سهم مالک (٪)', owner_share: 'سهم مالک',
   include_all_units: 'شامل همه واحدها', is_recurring: 'تکرارشونده', repeat_frequency: 'دوره تکرار',
   payment_deadline_days: 'مهلت پرداخت (روز)', late_penalty_type: 'نوع جریمه دیرکرد', late_penalty_percentage: 'درصد جریمه دیرکرد',
@@ -45,8 +45,12 @@ export const FIELD_LABELS = {
   options: 'گزینه‌ها', option_ids: 'گزینه‌های انتخابی', participation: 'مشارکت', is_voted: 'رأی داده شده', vote_count: 'تعداد آرا',
   transaction_type: 'نوع تراکنش', created_by: 'ثبت‌کننده', ip: 'نشانی IP', online: 'آنلاین', last_seen: 'آخرین بازدید',
   room_id: 'اتاق گفتگو', message_ids: 'شناسه پیام‌ها', content: 'متن پیام', file: 'فایل', avatar: 'تصویر پروفایل', url: 'نشانی فایل',
-  message: 'پیام', success: 'موفق', count: 'تعداد', next: 'بعدی', previous: 'قبلی', page: 'صفحه', limit: 'تعداد در صفحه', page_size: 'تعداد در صفحه',
+  message: 'پیام', error: 'خطا', success: 'موفق', count: 'تعداد', next: 'بعدی', previous: 'قبلی', page: 'صفحه', limit: 'تعداد در صفحه', page_size: 'تعداد در صفحه',
+  refresh: 'توکن تازه‌سازی نشست', send_invitation: 'ارسال دعوت‌نامه', vehicle_plate: 'شماره پلاک خودرو',
   total: 'مجموع', per_page: 'در هر صفحه', total_pages: 'تعداد صفحات', q: 'عبارت جست‌وجو', manager: 'مدیر',
+  access: 'دسترسی', captcha_data: 'دادهٔ کد امنیتی', context: 'زمینهٔ حساب', data: 'اطلاعات', in_app: 'داخل برنامه', ok: 'وضعیت',
+  pages: 'صفحات', pagination: 'اطلاعات صفحه‌بندی', remaining_time: 'زمان باقی‌مانده', remaining_time_text: 'زمان باقی‌مانده',
+  results: 'نتایج', results_detail: 'جزئیات نتایج', results_summary: 'خلاصهٔ نتایج', sms: 'پیامک', status_code: 'کد وضعیت',
   total_units: 'کل واحدها', occupied_units: 'واحدهای مستقر', vacant_units: 'واحدهای خالی', occupancy_rate: 'نرخ اشغال (٪)',
   occupied: 'اشغال‌شده', vacant: 'خالی', unit_count: 'تعداد واحدها', units_count: 'تعداد واحدها', member_count: 'تعداد اعضا',
   members_count: 'تعداد اعضا', unread_count: 'پیام خوانده‌نشده', has_receipt: 'دارای رسید', room_type: 'نوع گفتگو',
@@ -63,11 +67,12 @@ export const FIELD_LABELS = {
 export const STATUS_LABELS = {
   active: 'فعال', inactive: 'غیرفعال', pending: 'در انتظار تأیید', approved: 'تأیید شده', rejected: 'رد شده',
   cancelled: 'لغو شده', canceled: 'لغو شده', open: 'باز', new: 'جدید', in_progress: 'در حال انجام', waiting: 'در انتظار پیمانکار',
+  pending_verification: 'در انتظار تأیید', done: 'انجام شده', scheduled: 'برنامه‌ریزی شده', on_leave: 'مرخصی',
   resolved: 'حل شده', closed: 'بسته شده', paid: 'پرداخت شده', unpaid: 'پرداخت نشده', overdue: 'سررسید گذشته', draft: 'پیش‌نویس',
   delivered: 'تحویل شده', received: 'دریافت شده', inside: 'حاضر در ساختمان', exited: 'خارج شده', locked: 'قفل شده',
   unlocked: 'باز', vacant: 'خالی', occupied: 'مستقر', available: 'آماده', suspended: 'متوقف', revoked: 'لغو اعتبار',
   SUCCESS: 'موفق', PENDING: 'در انتظار', FAILED: 'ناموفق', CANCELLED: 'لغو شده',
-  sent: 'ارسال شده', completed: 'تکمیل شده', published: 'منتشر شده', archived: 'بایگانی شده',
+  sent: 'ارسال شده', completed: 'تکمیل شده', published: 'منتشر شده', archived: 'بایگانی شده', ended: 'پایان یافته',
   standard: 'استاندارد', manager: 'مدیر ساختمان', owner: 'مالک', resident: 'ساکن', super_admin: 'مدیر کل سامانه',
 };
 
@@ -92,13 +97,17 @@ export const ROLE_BADGE_TONES = { manager: 'blue', owner: 'amber', resident: 'mi
 
 export function statusLabel(value) {
   if (value === null || value === undefined || value === '') return 'نامشخص';
-  return STATUS_LABELS[value] || STATUS_LABELS[String(value).toLowerCase()] || String(value);
+  const text = String(value);
+  return STATUS_LABELS[value] || STATUS_LABELS[text.toLowerCase()] || (/[A-Za-z_]/.test(text) ? 'نامشخص' : text);
 }
 
 export function roleLabel(value) {
-  return ROLE_LABELS[value] || value || 'نامشخص';
+  if (value === null || value === undefined || value === '') return 'نقش نامشخص';
+  const text = String(value);
+  return ROLE_LABELS[value] || ROLE_LABELS[text.toLowerCase()] || (/[A-Za-z_]/.test(text) ? 'نقش نامشخص' : text);
 }
 
 export function fieldLabel(key) {
-  return FIELD_LABELS[key] || key;
+  if (!key) return 'مورد';
+  return FIELD_LABELS[key] || (/[A-Za-z]/.test(key) ? 'مقدار' : key);
 }
