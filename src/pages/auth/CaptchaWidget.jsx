@@ -3,8 +3,7 @@ import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { Input, FormField } from '../../design-system/form.jsx';
 import { Button, IconButton, Badge } from '../../design-system/primitives.jsx';
 import { exec, operationMap, apiUrl } from '../../api/client.js';
-import { parseCaptchaResponse } from '../../api/captcha.js';
-import { toEnglishDigits, toPersianDigits } from '../../utils/format.js';
+import { parseCaptchaResponse, normalizeCaptchaAnswer } from '../../api/captcha.js';
 
 export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
   const [captcha, setCaptcha] = useState(null);
@@ -47,7 +46,7 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
     try {
       // purpose باید همان مقداری باشد که با خود کپچا صادر شده (پیش‌فرض general در بک‌اند).
       const purposeForValidation = captcha.purpose || purpose;
-      await exec('postauth_captcha_validation', { body: { token: captcha.token, answer: toEnglishDigits(answer), purpose: purposeForValidation } });
+      await exec('postauth_captcha_validation', { body: { token: captcha.token, answer: normalizeCaptchaAnswer(answer, { letters: Boolean(captcha?.image) }), purpose: purposeForValidation } });
       setVerified(true);
       onVerifiedChange?.(true, captcha.token);
     } catch (err) {
@@ -62,7 +61,7 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
   const hint = verified
     ? undefined
     : captcha?.image
-      ? 'کد داخل تصویر را وارد کنید و دکمهٔ تأیید را بزنید.'
+      ? 'کد داخل تصویر (حروف و اعداد، بدون فاصله) را وارد کنید و دکمهٔ تأیید را بزنید.'
       : 'حاصل جمع اعداد را وارد کنید و دکمهٔ تأیید را بزنید.';
 
   return (
@@ -76,7 +75,20 @@ export default function CaptchaWidget({ onVerifiedChange, purpose = 'login' }) {
               : (captcha?.question || '—')}
         </div>
         <div className="row gap-8 flex-1">
-          <Input value={answer} onChange={(e) => { setAnswer(toPersianDigits(toEnglishDigits(e.target.value).replace(/[^\d]/g, ''))); setVerified(false); }} placeholder="پاسخ" ltr inputMode="numeric" disabled={verified} className="flex-1" style={{ marginBottom: 0 }} />
+          <Input
+            value={answer}
+            onChange={(e) => { setAnswer(normalizeCaptchaAnswer(e.target.value, { letters: Boolean(captcha?.image) })); setVerified(false); }}
+            placeholder={captcha?.image ? 'کد تصویر' : 'پاسخ'}
+            ltr
+            inputMode={captcha?.image ? 'text' : 'numeric'}
+            autoComplete="off"
+            spellCheck={false}
+            autoCapitalize="characters"
+            maxLength={12}
+            disabled={verified}
+            className="flex-1"
+            style={{ marginBottom: 0 }}
+          />
           <IconButton icon={RefreshCw} variant="soft" label="کد جدید" onClick={loadCaptcha} disabled={loading} />
         </div>
       </div>

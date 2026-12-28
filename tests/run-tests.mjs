@@ -38,7 +38,7 @@ const {
   formatMoney, toJalali, fromJalali, toArray, paginationInfo, todayIso, addDaysIso,
 } = await import('../src/utils/format.js');
 const { ApiError } = await import('../src/api/errors.js');
-const { parseCaptchaResponse } = await import('../src/api/captcha.js');
+const { parseCaptchaResponse, normalizeCaptchaAnswer } = await import('../src/api/captcha.js');
 const { resetMockDatabase, setMockLatency } = await import('../src/api/mockServer.js');
 
 setMockLatency(0);
@@ -252,6 +252,19 @@ await test('BASE_URL: مقدار زمان اجرا ذخیره، گزارش و د
   assertEq(cfg.source, 'runtime', 'منبع پیکربندی باید runtime باشد');
   resetBaseUrl();
   assertEq(getApiBaseUrl(), '/api/v1', 'بازگشت به پیش‌فرض انجام نشد');
+});
+
+await test('کپچا: پاسخ تصویری حروف و اعداد را می‌پذیرد و ارقام فارسی را لاتین می‌کند', () => {
+  // کپچای تصویری مثل «7UQ3B»
+  assertEq(normalizeCaptchaAnswer('7uq3b', { letters: true }), '7UQ3B', 'حروف باید حفظ و بزرگ شوند');
+  assertEq(normalizeCaptchaAnswer(' 7 U Q 3 B ', { letters: true }), '7UQ3B', 'فاصله‌ها باید حذف شوند');
+  assertEq(normalizeCaptchaAnswer('۴۲AB', { letters: true }), '42AB', 'ارقام فارسی باید لاتین شوند');
+  assertEq(normalizeCaptchaAnswer('٤٢ab', { letters: true }), '42AB', 'ارقام عربی باید لاتین شوند');
+  assertEq(normalizeCaptchaAnswer('a-b_c!', { letters: true }), 'ABC', 'نویسه‌های غیرمجاز باید حذف شوند');
+
+  // کپچای متنی (حاصل جمع) فقط عدد
+  assertEq(normalizeCaptchaAnswer('۸', { letters: false }), '8', 'پاسخ عددی باید لاتین شود');
+  assertEq(normalizeCaptchaAnswer('12a3', { letters: false }), '123', 'در حالت عددی حروف باید حذف شوند');
 });
 
 await test('کپچا: همهٔ شکل‌های پاسخ بک‌اند به تصویر/سؤال یکسان تبدیل می‌شوند', () => {

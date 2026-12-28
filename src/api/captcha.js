@@ -1,4 +1,5 @@
 import { resolveMediaUrl } from './config.js';
+import { toEnglishDigits } from '../utils/format.js';
 
 /**
  * پاسخ کپچا در بک‌اندهای مختلف شکل‌های متفاوتی دارد:
@@ -27,4 +28,18 @@ export function parseCaptchaResponse(res) {
     }
   }
   return { token: '', image: '', question: '' };
+}
+
+/**
+ * پاک‌سازی پاسخ کپچا.
+ * کپچای تصویری می‌تواند حروف و اعداد باشد (مثل «7UQ3B»)، پس فقط حروف لاتین و اعداد
+ * نمایش داده می‌شوند؛ ارقام فارسی/عربی به لاتین تبدیل و حروف به حروف بزرگ یکسان می‌شوند.
+ * برای کپچای متنی (حاصل جمع) فقط ارقام مجاز است.
+ */
+export function normalizeCaptchaAnswer(value = '', { letters = false } = {}) {
+  const english = toEnglishDigits(String(value ?? ''));
+  if (!letters) return english.replace(/[^0-9]/g, '');
+  return english
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
 }
