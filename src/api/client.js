@@ -177,7 +177,8 @@ function buildUrl(op, pathParams = {}, query = {}) {
     return acc.replace(`{${p.name}}`, encodeURIComponent(value));
   }, op.path);
   // مسیرهای healthz/readyz و ... در ریشهٔ درگاه سرو می‌شوند، بقیه زیر BASE_URL/api/v1.
-  const base = resolveApiPath(op.path);
+  // توجه: اینجا فقط «پایه» لازم است؛ مسیر همان `path` بالا است و نباید تکرار شود.
+  const base = (isGatewayPath(op.path) ? getGatewayBaseUrl() : getApiBaseUrl()).replace(/\/+$/, '');
   const params = new URLSearchParams();
   const allowed = new Set(op.queryParams.map((p) => p.name));
   for (const [key, value] of Object.entries(query || {})) {

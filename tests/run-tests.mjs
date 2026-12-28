@@ -169,6 +169,50 @@ await test('BASE_URL: پیکربندی زمان اجرا (runtime-config.js) ب�
   resetBaseUrl();
 });
 
+await test('BASE_URL: مسیر سرویس در حالت زنده فقط یک بار به آدرس اضافه می‌شود (رگرسیون)', async () => {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  const captchaPayload = {
+    success: true,
+    token: 'tok',
+    image_url: 'data:image/png;base64,iVBORw0KGgo=',
+    captcha_data: { token: 'tok', question: 'کد تصویر', purpose: 'general' },
+  };
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return {
+      status: 200,
+      headers: { get: (h) => (String(h).toLowerCase() === 'content-type' ? 'application/json' : null) },
+      json: async () => captchaPayload,
+      text: async () => JSON.stringify(captchaPayload),
+    };
+  };
+  const prevMode = 'mock';
+  setTransportMode('live');
+  try {
+    setBaseUrl('https://api.example.com');
+    await exec('getauth_captcha');
+    assertEq(calls, ['https://api.example.com/api/v1/auth/captcha/'], 'آدرس کپچا تکراری/اشتباه ساخته شد');
+
+    calls.length = 0;
+    await exec('getaccounts');
+    assertEq(calls, ['https://api.example.com/api/v1/accounts/'], 'آدرس accounts اشتباه ساخته شد');
+
+    calls.length = 0;
+    await exec('healthz');
+    assertEq(calls, ['https://api.example.com/healthz'], 'healthz باید در ریشهٔ درگاه باشد');
+
+    calls.length = 0;
+    setBaseUrl('');
+    await exec('getaccounts');
+    assertEq(calls, ['/api/v1/accounts/'], 'در حالت نسبی باید پیشوند /api/v1 یک بار بیاید');
+  } finally {
+    setTransportMode(prevMode);
+    globalThis.fetch = originalFetch;
+    setBaseUrl('');
+  }
+});
+
 await test('BASE_URL: در توسعه، آدرس مطلق از پراکسی عبور می‌کند (بدون CORS) و VITE_DEV_DIRECT آن را خاموش می‌کند', () => {
   const env = 'http://192.168.201.141';
   assertEq(
