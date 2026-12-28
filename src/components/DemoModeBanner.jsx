@@ -12,7 +12,7 @@ import { getApiBaseUrl, getBaseUrl, getEnvBaseUrl, isCrossOrigin, isDevProxyActi
  * و دقیقاً می‌گوید کدام آدرس صدا زده شد و چرا پاسخ نداد.
  */
 export default function DemoModeBanner() {
-  const { isMock, switchToLive, connection, baseUrl } = useAuth();
+  const { isMock, switchToLive, connection, baseUrl, lastApiError } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [checking, setChecking] = useState(false);
@@ -116,6 +116,14 @@ export default function DemoModeBanner() {
             <Button size="xs" variant="soft" icon={RefreshCw} loading={checking} onClick={diagnose}>بررسی مجدد حالا</Button>
             <span className="muted">• {connection?.message || 'بدون پیام'}</span>
           </div>
+
+          {lastApiError && (
+            <div className="row wrap gap-8">
+              <TriangleAlert size={13} />
+              <span>آخرین خطای سرویس: <b>{lastApiError.message}</b></span>
+              {lastApiError.status ? <span>• کد {lastApiError.status}</span> : null}
+            </div>
+          )}
         </div>
       )}
     </div>

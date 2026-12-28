@@ -75,6 +75,7 @@ export function AuthProvider({ children }) {
   const [booting, setBooting] = useState(true);
   const [sessionReady, setSessionReady] = useState(false);
   const [connection, setConnection] = useState({ reachable: null, checking: false, baseUrl: getBaseUrl(), apiBaseUrl: getApiBaseUrl(), message: '' });
+  const [lastApiError, setLastApiError] = useState(null);
   const hydratingRef = useRef(null);
 
   const isMock = mode === 'mock';
@@ -98,6 +99,8 @@ export function AuthProvider({ children }) {
         contextsList = Array.isArray(acc.data?.contexts) ? acc.data.contexts : [];
       } catch (err) {
         if (err?.status === 401 || err?.status === 403) throw err;
+        // خطاهای غیرِ احراز هویت (مثل 404 مسیر یا خطای شبکه) پنهان نمی‌شوند و برای عیب‌یابی نگه داشته می‌شوند.
+        setLastApiError({ message: err?.message || 'خطای نامشخص', status: err?.status || 0, at: Date.now() });
       }
       if (!me) {
         const meRes = await get('getusers_me', {}, { ttl: 0 });
@@ -372,11 +375,11 @@ export function AuthProvider({ children }) {
     mode, isMock, modePreference, setModePreferenceState, booting, user, setUser, contexts, activeContext, effectiveRole,
     isAuthenticated, sessionReady, connection, isLoadingSession: booting,
     loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole,
-    checkConnectionNow, tryActivateLive, hydrateSession, refreshContextFromAccounts,
+    checkConnectionNow, tryActivateLive, hydrateSession, refreshContextFromAccounts, lastApiError,
     demoReason: sessionStore.get('parteman.demoReason') || '',
     baseUrl: connection.baseUrl, apiBaseUrl: connection.apiBaseUrl, baseUrlConfig: describeBaseUrl(),
   }), [mode, isMock, modePreference, booting, user, contexts, activeContext, effectiveRole, isAuthenticated, sessionReady, connection,
-    loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole, checkConnectionNow, tryActivateLive, hydrateSession, refreshContextFromAccounts]);
+    loginWithPassword, completeSession, logout, switchContext, switchToLive, applyBaseUrl, activateMock, startDemoSession, loginAsDemoRole, checkConnectionNow, tryActivateLive, hydrateSession, refreshContextFromAccounts, lastApiError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
